@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.GroceryItem
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
+import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
@@ -76,7 +78,7 @@ fun GroceryBuilderBottomSheet(
     onDismiss: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
 
     // List of grocery line items being edited
     val groceryItems = remember { mutableStateListOf<GroceryItem>().apply { addAll(initialItems) } }
@@ -309,7 +311,7 @@ fun GroceryBuilderBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("1 kg", "5 kg", "500 g", "1 L", "2 L", "1 pack", "3 packs").forEach { preset ->
+                        listOf("1 kg", "5 kg", "500 g","250 g", "50 g", "100 g", "1 L", "2 L", "1 pack", "3 packs").forEach { preset ->
                             Surface(
                                 onClick = { unitOrWeight = preset },
                                 shape = RoundedCornerShape(8.dp),
@@ -337,7 +339,7 @@ fun GroceryBuilderBottomSheet(
                             unitPriceText = it
                             if (isInputError && it.isNotBlank()) isInputError = false
                         },
-                        label = { Text("Unit Cost / Base Price ($) *") },
+                        label = { Text("Unit Cost / Base Price ($rupeeSymbol) *") },
                         placeholder = { Text("12.50") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,

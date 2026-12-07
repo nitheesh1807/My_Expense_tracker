@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,8 +41,10 @@ import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
+import nith.daily.myexpensetracker.data.model.UserCard
 import nith.daily.myexpensetracker.ui.components.AddAutoPayDialog
 import nith.daily.myexpensetracker.ui.components.AddDebtDialog
+import nith.daily.myexpensetracker.ui.components.AddEditCardDialog
 import nith.daily.myexpensetracker.ui.components.AddEditExpenseBottomSheet
 import nith.daily.myexpensetracker.ui.components.AnalyticsScreen
 import nith.daily.myexpensetracker.ui.components.AutoPayScreen
@@ -84,7 +88,12 @@ class MainActivity : ComponentActivity() {
                     onOpenEditDebt = viewModel::openEditDebtDialog,
                     onCloseAddDebt = viewModel::closeAddDebtDialog,
                     onSaveDebt = viewModel::saveDebt,
-                    onDeleteDebt = viewModel::deleteDebt
+                    onDeleteDebt = viewModel::deleteDebt,
+                    onOpenAddCard = viewModel::openAddCardDialog,
+                    onOpenEditCard = viewModel::openEditCardDialog,
+                    onCloseAddEditCard = viewModel::closeAddEditCardDialog,
+                    onSaveCard = viewModel::saveUserCard,
+                    onDeleteCard = viewModel::deleteUserCard
                 )
             }
         }
@@ -114,7 +123,12 @@ fun ExpenseTrackerApp(
     onOpenEditDebt: (DebtItem) -> Unit = {},
     onCloseAddDebt: () -> Unit = {},
     onSaveDebt: (DebtItem) -> Unit = {},
-    onDeleteDebt: (String) -> Unit = {}
+    onDeleteDebt: (String) -> Unit = {},
+    onOpenAddCard: () -> Unit = {},
+    onOpenEditCard: (UserCard) -> Unit = {},
+    onCloseAddEditCard: () -> Unit = {},
+    onSaveCard: (UserCard) -> Unit = {},
+    onDeleteCard: (String) -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -167,10 +181,10 @@ fun ExpenseTrackerApp(
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = when (uiState.activeTab) {
-                        AppTab.EXPENSES -> "Add Expense"
-                        AppTab.AUTO_PAY -> "Add Auto-Pay Bill"
-                        AppTab.DEBTS -> "Add Debt Record"
-                        AppTab.ANALYTICS -> "Add Expense"
+                        AppTab.EXPENSES -> stringResource(R.string.add_expense_text)
+                        AppTab.AUTO_PAY -> stringResource(R.string.add_auto_pay_bill_text)
+                        AppTab.DEBTS -> stringResource(R.string.add_debt_record_text)
+                        AppTab.ANALYTICS -> stringResource(R.string.add_expense_text)
                     }
                 )
             }
@@ -183,31 +197,67 @@ fun ExpenseTrackerApp(
         ) {
             when (uiState.activeTab) {
                 AppTab.EXPENSES -> {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                    // Unified single LazyColumn for full screen smooth scrolling!
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                        DashboardTopSection(
-                            uiState = uiState,
-                            onSelectPeriod = onSelectPeriod,
-                            onSelectCategory = onSelectCategory
-                        )
+                            DashboardTopSection(
+                                uiState = uiState,
+                                onSelectPeriod = onSelectPeriod,
+                                onSelectCategory = onSelectCategory,
+                                onAddCard = onOpenAddCard,
+                                onEditCard = onOpenEditCard,
+                                onDeleteCard = onDeleteCard
+                            )
+                        }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        item {
+                            Spacer(modifier = Modifier.height(6.dp))
 
-                        Text(
-                            text = "Recent Transactions",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                            Text(
+                                text = stringResource(R.string.recent_transactions_text),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
 
-                        ExpenseListSection(
-                            expenses = uiState.filteredExpenses,
-                            onEditExpense = onOpenEditExpense,
-                            onDeleteExpense = onDeleteExpense
-                        )
+                        if (uiState.filteredExpenses.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "No expenses logged for selected filter",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                            }
+                        } else {
+                            items(uiState.filteredExpenses, key = { it.id }) { expense ->
+                                ExpenseListItemCard(
+                                    expense = expense,
+                                    onEditExpense = onOpenEditExpense,
+                                    onDeleteExpense = { onDeleteExpense(expense.id) }
+                                )
+                            }
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
                     }
                 }
                 AppTab.AUTO_PAY -> AutoPayScreen(
@@ -235,6 +285,7 @@ fun ExpenseTrackerApp(
         if (uiState.showAddExpenseSheet) {
             AddEditExpenseBottomSheet(
                 expenseToEdit = uiState.expenseToEdit,
+                userCards = uiState.userCards,
                 onSaveExpense = onSaveExpense,
                 onDeleteExpense = onDeleteExpense,
                 onDismiss = onCloseExpenseSheet
@@ -260,40 +311,15 @@ fun ExpenseTrackerApp(
                 onDismiss = onCloseAddDebt
             )
         }
-    }
-}
 
-@Composable
-fun ExpenseListSection(
-    expenses: List<Expense>,
-    onEditExpense: (Expense) -> Unit,
-    onDeleteExpense: (String) -> Unit
-) {
-    if (expenses.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 32.dp),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Text(
-                text = "No expenses logged for selected filter",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge
+        // Add / Edit Card & Limit Dialog
+        if (uiState.showAddEditCardDialog) {
+            AddEditCardDialog(
+                cardToEdit = uiState.cardToEdit,
+                onSaveCard = onSaveCard,
+                onDeleteCard = onDeleteCard,
+                onDismiss = onCloseAddEditCard
             )
-        }
-    } else {
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(expenses, key = { it.id }) { expense ->
-                ExpenseListItemCard(
-                    expense = expense,
-                    onEditExpense = onEditExpense,
-                    onDeleteExpense = { onDeleteExpense(expense.id) }
-                )
-            }
         }
     }
 }

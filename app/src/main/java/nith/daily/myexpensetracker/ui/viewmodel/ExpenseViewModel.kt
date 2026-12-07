@@ -1,28 +1,67 @@
 package nith.daily.myexpensetracker.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import nith.daily.myexpensetracker.ExpenseTrackerApplication
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.AutoPayFrequency
+import nith.daily.myexpensetracker.data.model.CardType
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.DebtType
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.GroceryItem
+import nith.daily.myexpensetracker.data.model.UserCard
+import nith.daily.myexpensetracker.data.repository.ExpenseRepository
 import nith.daily.myexpensetracker.ui.state.AppTab
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
 
-class ExpenseViewModel : ViewModel() {
+class ExpenseViewModel @JvmOverloads constructor(
+    application: Application? = null,
+    customRepository: ExpenseRepository? = null
+) : AndroidViewModel(application ?: Application()) {
+
+    private val repository: ExpenseRepository? = customRepository
+        ?: (application as? ExpenseTrackerApplication)?.repository
 
     private val _uiState = MutableStateFlow(ExpenseUiState())
     val uiState: StateFlow<ExpenseUiState> = _uiState.asStateFlow()
 
     init {
-        loadSeedData()
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.checkAndSeedDatabase()
+            }
+
+            viewModelScope.launch {
+                combine(
+                    repo.expenses,
+                    repo.autoPays,
+                    repo.debts,
+                    repo.userCards
+                ) { expenses, autoPays, debts, userCards ->
+                    _uiState.update {
+                        it.copy(
+                            expenses = expenses,
+                            autoPays = autoPays,
+                            debts = debts,
+                            userCards = userCards
+                        )
+                    }
+                }.collect {}
+            }
+        } else {
+            loadSeedData()
+        }
     }
 
     private fun loadSeedData() {
@@ -38,6 +77,29 @@ class ExpenseViewModel : ViewModel() {
 
         val groceryTotal = seedGroceryItems.sumOf { it.totalAmount }
 
+        val seedCards = listOf(
+            UserCard(
+                id = "card_debit_primary",
+                cardHolder = "Alex Morgan",
+                cardName = "Primary Salary Debit",
+                cardNumberLast4 = "8834",
+                cardType = CardType.DEBIT,
+                totalLimitOrBalance = 5000.00,
+                cardColorIndex = 0,
+                isPrimary = true
+            ),
+            UserCard(
+                id = "card_credit_rewards",
+                cardHolder = "Alex Morgan",
+                cardName = "Sapphire Rewards Credit",
+                cardNumberLast4 = "4921",
+                cardType = CardType.CREDIT,
+                totalLimitOrBalance = 3500.00,
+                cardColorIndex = 1,
+                isPrimary = false
+            )
+        )
+
         val seedExpenses = listOf(
             Expense(
                 title = "Supermarket Weekly Grocery",
@@ -46,49 +108,56 @@ class ExpenseViewModel : ViewModel() {
                 date = now - (oneDayMs * 1),
                 note = "Includes fresh produce and dairy",
                 isGrocery = true,
-                groceryItems = seedGroceryItems
+                groceryItems = seedGroceryItems,
+                cardId = seedCards[0].id
             ),
             Expense(
                 title = "Italian Bistro Dinner",
                 amount = 68.50,
                 category = ExpenseCategory.FOOD,
                 date = now - (oneDayMs * 2),
-                note = "Dinner with team"
+                note = "Dinner with team",
+                cardId = seedCards[1].id
             ),
             Expense(
                 title = "Metro Monthly Pass",
                 amount = 45.00,
                 category = ExpenseCategory.TRANSPORT,
                 date = now - (oneDayMs * 4),
-                note = "Public transit pass"
+                note = "Public transit pass",
+                cardId = seedCards[0].id
             ),
             Expense(
                 title = "Electricity & Water Bill",
                 amount = 124.80,
                 category = ExpenseCategory.UTILITIES,
                 date = now - (oneDayMs * 6),
-                note = "Monthly utility charges"
+                note = "Monthly utility charges",
+                cardId = seedCards[0].id
             ),
             Expense(
                 title = "Running Shoes Purchase",
                 amount = 89.99,
                 category = ExpenseCategory.SHOPPING,
                 date = now - (oneDayMs * 8),
-                note = "Sports outlet discount"
+                note = "Sports outlet discount",
+                cardId = seedCards[1].id
             ),
             Expense(
                 title = "Dental Checkup & Cleaning",
                 amount = 110.00,
                 category = ExpenseCategory.HEALTH,
                 date = now - (oneDayMs * 10),
-                note = "Routine health checkup"
+                note = "Routine health checkup",
+                cardId = seedCards[0].id
             ),
             Expense(
                 title = "IMAX Movie Tickets",
                 amount = 32.00,
                 category = ExpenseCategory.ENTERTAINMENT,
                 date = now - (oneDayMs * 12),
-                note = "Weekend cinema"
+                note = "Weekend cinema",
+                cardId = seedCards[1].id
             )
         )
 
@@ -153,7 +222,8 @@ class ExpenseViewModel : ViewModel() {
             it.copy(
                 expenses = seedExpenses,
                 autoPays = seedAutoPays,
-                debts = seedDebts
+                debts = seedDebts,
+                userCards = seedCards
             )
         }
     }
@@ -171,20 +241,40 @@ class ExpenseViewModel : ViewModel() {
     }
 
     fun toggleAutoPayPaid(autoPayId: String) {
-        _uiState.update { state ->
-            val updated = state.autoPays.map {
-                if (it.id == autoPayId) it.copy(isPaid = !it.isPaid) else it
+        val repo = repository
+        if (repo != null) {
+            val autoPay = _uiState.value.autoPays.find { it.id == autoPayId }
+            if (autoPay != null) {
+                viewModelScope.launch {
+                    repo.saveAutoPay(autoPay.copy(isPaid = !autoPay.isPaid))
+                }
             }
-            state.copy(autoPays = updated)
+        } else {
+            _uiState.update { state ->
+                val updated = state.autoPays.map {
+                    if (it.id == autoPayId) it.copy(isPaid = !it.isPaid) else it
+                }
+                state.copy(autoPays = updated)
+            }
         }
     }
 
     fun toggleDebtSettled(debtId: String) {
-        _uiState.update { state ->
-            val updated = state.debts.map {
-                if (it.id == debtId) it.copy(isSettled = !it.isSettled) else it
+        val repo = repository
+        if (repo != null) {
+            val debt = _uiState.value.debts.find { it.id == debtId }
+            if (debt != null) {
+                viewModelScope.launch {
+                    repo.saveDebt(debt.copy(isSettled = !debt.isSettled))
+                }
             }
-            state.copy(debts = updated)
+        } else {
+            _uiState.update { state ->
+                val updated = state.debts.map {
+                    if (it.id == debtId) it.copy(isSettled = !it.isSettled) else it
+                }
+                state.copy(debts = updated)
+            }
         }
     }
 
@@ -201,28 +291,49 @@ class ExpenseViewModel : ViewModel() {
     }
 
     fun saveExpense(expense: Expense) {
-        _uiState.update { state ->
-            val existingIndex = state.expenses.indexOfFirst { it.id == expense.id }
-            val updatedList = if (existingIndex >= 0) {
-                state.expenses.toMutableList().apply { set(existingIndex, expense) }
-            } else {
-                listOf(expense) + state.expenses
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.saveExpense(expense)
             }
-            state.copy(
-                expenses = updatedList,
-                showAddExpenseSheet = false,
-                expenseToEdit = null
-            )
+            _uiState.update { it.copy(showAddExpenseSheet = false, expenseToEdit = null) }
+        } else {
+            _uiState.update { state ->
+                val existingIndex = state.expenses.indexOfFirst { it.id == expense.id }
+                val updatedList = if (existingIndex >= 0) {
+                    state.expenses.toMutableList().apply { set(existingIndex, expense) }
+                } else {
+                    listOf(expense) + state.expenses
+                }
+                state.copy(
+                    expenses = updatedList,
+                    showAddExpenseSheet = false,
+                    expenseToEdit = null
+                )
+            }
         }
     }
 
     fun deleteExpense(expenseId: String) {
-        _uiState.update { state ->
-            state.copy(
-                expenses = state.expenses.filterNot { it.id == expenseId },
-                showAddExpenseSheet = if (state.expenseToEdit?.id == expenseId) false else state.showAddExpenseSheet,
-                expenseToEdit = if (state.expenseToEdit?.id == expenseId) null else state.expenseToEdit
-            )
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.deleteExpense(expenseId)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    showAddExpenseSheet = if (state.expenseToEdit?.id == expenseId) false else state.showAddExpenseSheet,
+                    expenseToEdit = if (state.expenseToEdit?.id == expenseId) null else state.expenseToEdit
+                )
+            }
+        } else {
+            _uiState.update { state ->
+                state.copy(
+                    expenses = state.expenses.filterNot { it.id == expenseId },
+                    showAddExpenseSheet = if (state.expenseToEdit?.id == expenseId) false else state.showAddExpenseSheet,
+                    expenseToEdit = if (state.expenseToEdit?.id == expenseId) null else state.expenseToEdit
+                )
+            }
         }
     }
 
@@ -239,18 +350,26 @@ class ExpenseViewModel : ViewModel() {
     }
 
     fun saveAutoPay(autoPay: AutoPay) {
-        _uiState.update { state ->
-            val existingIndex = state.autoPays.indexOfFirst { it.id == autoPay.id }
-            val updatedList = if (existingIndex >= 0) {
-                state.autoPays.toMutableList().apply { set(existingIndex, autoPay) }
-            } else {
-                listOf(autoPay) + state.autoPays
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.saveAutoPay(autoPay)
             }
-            state.copy(
-                autoPays = updatedList,
-                showAddAutoPayDialog = false,
-                autoPayToEdit = null
-            )
+            _uiState.update { it.copy(showAddAutoPayDialog = false, autoPayToEdit = null) }
+        } else {
+            _uiState.update { state ->
+                val existingIndex = state.autoPays.indexOfFirst { it.id == autoPay.id }
+                val updatedList = if (existingIndex >= 0) {
+                    state.autoPays.toMutableList().apply { set(existingIndex, autoPay) }
+                } else {
+                    listOf(autoPay) + state.autoPays
+                }
+                state.copy(
+                    autoPays = updatedList,
+                    showAddAutoPayDialog = false,
+                    autoPayToEdit = null
+                )
+            }
         }
     }
 
@@ -259,12 +378,25 @@ class ExpenseViewModel : ViewModel() {
     }
 
     fun deleteAutoPay(autoPayId: String) {
-        _uiState.update { state ->
-            state.copy(
-                autoPays = state.autoPays.filterNot { it.id == autoPayId },
-                showAddAutoPayDialog = if (state.autoPayToEdit?.id == autoPayId) false else state.showAddAutoPayDialog,
-                autoPayToEdit = if (state.autoPayToEdit?.id == autoPayId) null else state.autoPayToEdit
-            )
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.deleteAutoPay(autoPayId)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    showAddAutoPayDialog = if (state.autoPayToEdit?.id == autoPayId) false else state.showAddAutoPayDialog,
+                    autoPayToEdit = if (state.autoPayToEdit?.id == autoPayId) null else state.autoPayToEdit
+                )
+            }
+        } else {
+            _uiState.update { state ->
+                state.copy(
+                    autoPays = state.autoPays.filterNot { it.id == autoPayId },
+                    showAddAutoPayDialog = if (state.autoPayToEdit?.id == autoPayId) false else state.showAddAutoPayDialog,
+                    autoPayToEdit = if (state.autoPayToEdit?.id == autoPayId) null else state.autoPayToEdit
+                )
+            }
         }
     }
 
@@ -281,18 +413,26 @@ class ExpenseViewModel : ViewModel() {
     }
 
     fun saveDebt(debt: DebtItem) {
-        _uiState.update { state ->
-            val existingIndex = state.debts.indexOfFirst { it.id == debt.id }
-            val updatedList = if (existingIndex >= 0) {
-                state.debts.toMutableList().apply { set(existingIndex, debt) }
-            } else {
-                listOf(debt) + state.debts
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.saveDebt(debt)
             }
-            state.copy(
-                debts = updatedList,
-                showAddDebtDialog = false,
-                debtToEdit = null
-            )
+            _uiState.update { it.copy(showAddDebtDialog = false, debtToEdit = null) }
+        } else {
+            _uiState.update { state ->
+                val existingIndex = state.debts.indexOfFirst { it.id == debt.id }
+                val updatedList = if (existingIndex >= 0) {
+                    state.debts.toMutableList().apply { set(existingIndex, debt) }
+                } else {
+                    listOf(debt) + state.debts
+                }
+                state.copy(
+                    debts = updatedList,
+                    showAddDebtDialog = false,
+                    debtToEdit = null
+                )
+            }
         }
     }
 
@@ -301,12 +441,84 @@ class ExpenseViewModel : ViewModel() {
     }
 
     fun deleteDebt(debtId: String) {
-        _uiState.update { state ->
-            state.copy(
-                debts = state.debts.filterNot { it.id == debtId },
-                showAddDebtDialog = if (state.debtToEdit?.id == debtId) false else state.showAddDebtDialog,
-                debtToEdit = if (state.debtToEdit?.id == debtId) null else state.debtToEdit
-            )
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.deleteDebt(debtId)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    showAddDebtDialog = if (state.debtToEdit?.id == debtId) false else state.showAddDebtDialog,
+                    debtToEdit = if (state.debtToEdit?.id == debtId) null else state.debtToEdit
+                )
+            }
+        } else {
+            _uiState.update { state ->
+                state.copy(
+                    debts = state.debts.filterNot { it.id == debtId },
+                    showAddDebtDialog = if (state.debtToEdit?.id == debtId) false else state.showAddDebtDialog,
+                    debtToEdit = if (state.debtToEdit?.id == debtId) null else state.debtToEdit
+                )
+            }
+        }
+    }
+
+    fun openAddCardDialog() {
+        _uiState.update { it.copy(showAddEditCardDialog = true, cardToEdit = null) }
+    }
+
+    fun openEditCardDialog(card: UserCard) {
+        _uiState.update { it.copy(showAddEditCardDialog = true, cardToEdit = card) }
+    }
+
+    fun closeAddEditCardDialog() {
+        _uiState.update { it.copy(showAddEditCardDialog = false, cardToEdit = null) }
+    }
+
+    fun saveUserCard(card: UserCard) {
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.saveUserCard(card)
+            }
+            _uiState.update { it.copy(showAddEditCardDialog = false, cardToEdit = null) }
+        } else {
+            _uiState.update { state ->
+                val existingIndex = state.userCards.indexOfFirst { it.id == card.id }
+                val updatedList = if (existingIndex >= 0) {
+                    state.userCards.toMutableList().apply { set(existingIndex, card) }
+                } else {
+                    state.userCards + card
+                }
+                state.copy(
+                    userCards = updatedList,
+                    showAddEditCardDialog = false,
+                    cardToEdit = null
+                )
+            }
+        }
+    }
+
+    fun deleteUserCard(cardId: String) {
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.deleteUserCard(cardId)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    showAddEditCardDialog = if (state.cardToEdit?.id == cardId) false else state.showAddEditCardDialog,
+                    cardToEdit = if (state.cardToEdit?.id == cardId) null else state.cardToEdit
+                )
+            }
+        } else {
+            _uiState.update { state ->
+                state.copy(
+                    userCards = state.userCards.filterNot { it.id == cardId },
+                    showAddEditCardDialog = if (state.cardToEdit?.id == cardId) false else state.showAddEditCardDialog,
+                    cardToEdit = if (state.cardToEdit?.id == cardId) null else state.cardToEdit
+                )
+            }
         }
     }
 

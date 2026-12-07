@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.AutoPayFrequency
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
+import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
 import java.util.UUID
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddAutoPayDialog(
     autoPayToEdit: AutoPay? = null,
@@ -108,7 +108,7 @@ fun AddAutoPayDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount ($) *") },
+                    label = { Text("Amount ($rupeeSymbol) *") },
                     placeholder = { Text("65.00") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,

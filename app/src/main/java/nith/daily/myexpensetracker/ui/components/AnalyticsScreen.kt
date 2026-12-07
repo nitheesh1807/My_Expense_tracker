@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
 import java.text.NumberFormat
@@ -77,7 +78,7 @@ fun AnalyticsScreen(
     uiState: ExpenseUiState,
     modifier: Modifier = Modifier
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
     var selectedAnalyticsPeriod by remember { mutableStateOf(FilterPeriod.WEEKLY) }
 
     // Filter expenses based on selected analytics period (Weekly vs Monthly)
@@ -190,8 +191,8 @@ fun SpendingTrendBarChartCard(
     val barDataList = remember(period, expenses) {
         val calendar = Calendar.getInstance()
         val now = System.currentTimeMillis()
-        val dayFormat = SimpleDateFormat("EEE", Locale.US)
-        val fullDateFormat = SimpleDateFormat("MMM dd", Locale.US)
+        val dayFormat = SimpleDateFormat("EEE", currencyCodeRegion)
+        val fullDateFormat = SimpleDateFormat("MMM dd", currencyCodeRegion)
 
         if (period == FilterPeriod.WEEKLY) {
             // Past 7 Days

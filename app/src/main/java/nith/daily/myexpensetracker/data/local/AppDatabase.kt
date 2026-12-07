@@ -1,0 +1,51 @@
+package nith.daily.myexpensetracker.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import nith.daily.myexpensetracker.data.local.dao.AutoPayDao
+import nith.daily.myexpensetracker.data.local.dao.DebtDao
+import nith.daily.myexpensetracker.data.local.dao.ExpenseDao
+import nith.daily.myexpensetracker.data.local.dao.UserCardDao
+import nith.daily.myexpensetracker.data.local.entity.AutoPayEntity
+import nith.daily.myexpensetracker.data.local.entity.DebtEntity
+import nith.daily.myexpensetracker.data.local.entity.ExpenseEntity
+import nith.daily.myexpensetracker.data.local.entity.UserCardEntity
+
+@Database(
+    entities = [
+        ExpenseEntity::class,
+        AutoPayEntity::class,
+        DebtEntity::class,
+        UserCardEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+
+    abstract fun expenseDao(): ExpenseDao
+    abstract fun autoPayDao(): AutoPayDao
+    abstract fun debtDao(): DebtDao
+    abstract fun userCardDao(): UserCardDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
+        fun getDatabase(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                val instance = Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "expense_tracker_db"
+                )
+                .fallbackToDestructiveMigration(true)
+                .build()
+                INSTANCE = instance
+                instance
+            }
+        }
+    }
+}

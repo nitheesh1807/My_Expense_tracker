@@ -10,5 +10,6 @@ data class Expense(
     val date: Long = System.currentTimeMillis(),
     val note: String = "",
     val isGrocery: Boolean = false,
-    val groceryItems: List<GroceryItem> = emptyList()
+    val groceryItems: List<GroceryItem> = emptyList(),
+    val cardId: String? = null
 )

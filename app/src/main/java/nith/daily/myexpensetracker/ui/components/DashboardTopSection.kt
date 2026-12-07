@@ -34,24 +34,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
+import nith.daily.myexpensetracker.data.model.UserCard
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
 import java.text.NumberFormat
-import java.util.Locale
 
 @Composable
 fun DashboardTopSection(
     uiState: ExpenseUiState,
     onSelectPeriod: (FilterPeriod) -> Unit,
     onSelectCategory: (ExpenseCategory?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddCard: () -> Unit = {},
+    onEditCard: (UserCard) -> Unit = {},
+    onDeleteCard: (String) -> Unit = {}
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Prominent Payment Card Section showing Available Amount
+        PaymentCardSection(
+            uiState = uiState,
+            onAddCard = onAddCard,
+            onEditCard = onEditCard,
+            onDeleteCard = onDeleteCard
+        )
+
         // Prominent Total Spent Card
         Card(
             modifier = Modifier.fillMaxWidth(),

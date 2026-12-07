@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,12 +27,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import nith.daily.myexpensetracker.R
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.DebtType
+import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
 import java.util.UUID
 
 @Composable
@@ -61,7 +63,9 @@ fun AddDebtDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isEditing) "Edit Debt Record" else "Add Debt / Loan Record",
+                    text = if (isEditing) stringResource(R.string.edit_debt_record_text) else stringResource(
+                        R.string.add_debt_loan_record_text
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -74,7 +78,7 @@ fun AddDebtDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete Debt Record",
+                            contentDescription = stringResource(R.string.delete_debt_record_text),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -90,7 +94,7 @@ fun AddDebtDialog(
             ) {
                 // Type Switcher: Lent vs Borrowed
                 Text(
-                    text = "Record Type",
+                    text = stringResource(R.string.record_type_text),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -112,7 +116,9 @@ fun AddDebtDialog(
                             contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                         ) {
                             Text(
-                                text = if (type == DebtType.LENT) "Lent (Owed to Me)" else "Borrowed (I Owe)",
+                                text = if (type == DebtType.LENT) stringResource(R.string.lent_owed_to_me_text) else stringResource(
+                                    R.string.borrowed_i_owe_text
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(vertical = 10.dp),
@@ -125,8 +131,8 @@ fun AddDebtDialog(
                 OutlinedTextField(
                     value = personName,
                     onValueChange = { personName = it },
-                    label = { Text("Person Name *") },
-                    placeholder = { Text("e.g. Alex Rivera") },
+                    label = { Text(stringResource(R.string.person_name_text)) },
+                    placeholder = { Text(stringResource(R.string.person_name_ex__text)) },
                     singleLine = true,
                     isError = isError && personName.isBlank(),
                     modifier = Modifier.fillMaxWidth(),
@@ -136,7 +142,7 @@ fun AddDebtDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount ($) *") },
+                    label = { Text(stringResource(R.string.amount_text, rupeeSymbol)) },
                     placeholder = { Text("50.00") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -148,8 +154,8 @@ fun AddDebtDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note / Description") },
-                    placeholder = { Text("e.g. Dinner split, Concert tickets") },
+                    label = { Text(stringResource(R.string.note_description_text)) },
+                    placeholder = { Text(stringResource(R.string.note_desc_ex_text)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -161,7 +167,12 @@ fun AddDebtDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Status: ${if (isSettled) "Settled" else "Pending"}",
+                            text = stringResource(
+                                R.string.status_text,
+                                if (isSettled) stringResource(R.string.settled_text) else stringResource(
+                                    R.string.pending_text
+                                )
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -169,14 +180,16 @@ fun AddDebtDialog(
                             onClick = { isSettled = !isSettled },
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(if (isSettled) "Mark Pending" else "Mark Settled")
+                            Text(if (isSettled) stringResource(R.string.mark_pending_text) else stringResource(
+                                R.string.mark_settled_text
+                            ))
                         }
                     }
                 }
 
                 if (isError) {
                     Text(
-                        text = "Please enter person name and valid positive amount",
+                        text = stringResource(R.string.add_debt_error_text),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -206,7 +219,7 @@ fun AddDebtDialog(
                 },
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(if (isEditing) "Save Changes" else "Save Debt Record", fontWeight = FontWeight.Bold)
+                Text(if (isEditing) stringResource(R.string.save_changes_text) else stringResource(R.string.save_debt_record_text), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -214,7 +227,7 @@ fun AddDebtDialog(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel_text))
             }
         },
         shape = RoundedCornerShape(20.dp)

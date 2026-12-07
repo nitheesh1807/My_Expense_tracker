@@ -3,6 +3,7 @@ package nith.daily.myexpensetracker.data.model
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Movie
@@ -16,6 +17,7 @@ import nith.daily.myexpensetracker.ui.theme.CategoryFoodColor
 import nith.daily.myexpensetracker.ui.theme.CategoryGroceriesColor
 import nith.daily.myexpensetracker.ui.theme.CategoryHealthColor
 import nith.daily.myexpensetracker.ui.theme.CategoryOthersColor
+import nith.daily.myexpensetracker.ui.theme.CategoryRentColor
 import nith.daily.myexpensetracker.ui.theme.CategoryShoppingColor
 import nith.daily.myexpensetracker.ui.theme.CategoryTransportColor
 import nith.daily.myexpensetracker.ui.theme.CategoryUtilitiesColor
@@ -32,5 +34,6 @@ enum class ExpenseCategory(
     SHOPPING("Shopping", Icons.Default.ShoppingBag, CategoryShoppingColor),
     HEALTH("Health", Icons.Default.LocalHospital, CategoryHealthColor),
     ENTERTAINMENT("Entertainment", Icons.Default.Movie, CategoryEntertainmentColor),
+    RENT("Rent", Icons.Default.Home, CategoryRentColor),
     OTHERS("Others", Icons.Default.MoreHoriz, CategoryOthersColor)
 }

@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,12 +54,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.DebtType
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.theme.MyExpenseTrackerTheme
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 enum class DebtFilter(val label: String) {
     ALL("All"),
@@ -89,76 +88,80 @@ fun DebtTrackerScreen(
         }
     }
 
-    Column(
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
 
-        // Top Overview Summary
-        DebtOverviewSummaryCard(
-            totalIOwe = uiState.totalIOweAmount,
-            totalOwedToMe = uiState.totalOwedToMeAmount,
-            netBalance = uiState.netDebtBalance
-        )
-
-        // Segmented Filter Toggle Buttons
-        DebtFilterSegmentedToggle(
-            selectedFilter = selectedFilter,
-            onFilterSelected = { selectedFilter = it }
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Debt Records (${filteredDebts.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+            // Top Overview Summary
+            DebtOverviewSummaryCard(
+                totalIOwe = uiState.totalIOweAmount,
+                totalOwedToMe = uiState.totalOwedToMeAmount,
+                netBalance = uiState.netDebtBalance
             )
+        }
 
-            Button(
-                onClick = onOpenAddDebt,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        item {
+            // Segmented Filter Toggle Buttons
+            DebtFilterSegmentedToggle(
+                selectedFilter = selectedFilter,
+                onFilterSelected = { selectedFilter = it }
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                Text(
+                    text = "Debt Records (${filteredDebts.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Record", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+
+                Button(
+                    onClick = onOpenAddDebt,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Record", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
         if (filteredDebts.isEmpty()) {
-            DebtEmptyState(
-                filter = selectedFilter,
-                onAddClick = onOpenAddDebt
-            )
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(filteredDebts, key = { it.id }) { debt ->
-                    PersonDebtCard(
-                        debt = debt,
-                        onToggleSettled = { onToggleDebt(debt.id) },
-                        onEdit = { onOpenEditDebt(debt) },
-                        onDelete = { onDeleteDebt(debt.id) }
-                    )
-                }
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
+            item {
+                DebtEmptyState(
+                    filter = selectedFilter,
+                    onAddClick = onOpenAddDebt
+                )
             }
+        } else {
+            items(filteredDebts, key = { it.id }) { debt ->
+                PersonDebtCard(
+                    debt = debt,
+                    onToggleSettled = { onToggleDebt(debt.id) },
+                    onEdit = { onOpenEditDebt(debt) },
+                    onDelete = { onDeleteDebt(debt.id) }
+                )
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -169,7 +172,7 @@ fun DebtOverviewSummaryCard(
     totalOwedToMe: Double,
     netBalance: Double
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -361,8 +364,8 @@ fun PersonDebtCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
+    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
 
     val isLent = debt.type == DebtType.LENT
 
@@ -561,7 +564,7 @@ fun DebtEmptyState(
 ) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(vertical = 48.dp),
         contentAlignment = Alignment.Center
     ) {

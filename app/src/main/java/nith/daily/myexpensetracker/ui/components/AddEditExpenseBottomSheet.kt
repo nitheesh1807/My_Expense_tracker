@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
@@ -58,29 +59,33 @@ import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.GroceryItem
+import nith.daily.myexpensetracker.data.model.UserCard
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
+import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddEditExpenseBottomSheet(
     expenseToEdit: Expense?,
+    userCards: List<UserCard> = emptyList(),
     onSaveExpense: (Expense) -> Unit,
     onDeleteExpense: (String) -> Unit,
     onDismiss: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     val context = LocalContext.current
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.US) }
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
 
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(ExpenseCategory.FOOD) }
+    var selectedCardId by remember { mutableStateOf<String?>(null) }
     var selectedDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var note by remember { mutableStateOf("") }
     var isGrocery by remember { mutableStateOf(false) }
@@ -88,11 +93,12 @@ fun AddEditExpenseBottomSheet(
     var showGroceryBuilder by remember { mutableStateOf(false) }
     var isError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(expenseToEdit) {
+    LaunchedEffect(expenseToEdit, userCards) {
         if (expenseToEdit != null) {
             title = expenseToEdit.title
             amountText = if (expenseToEdit.amount > 0) expenseToEdit.amount.toString() else ""
             selectedCategory = expenseToEdit.category
+            selectedCardId = expenseToEdit.cardId ?: userCards.find { it.isPrimary }?.id ?: userCards.firstOrNull()?.id
             selectedDate = expenseToEdit.date
             note = expenseToEdit.note
             isGrocery = expenseToEdit.isGrocery
@@ -101,6 +107,7 @@ fun AddEditExpenseBottomSheet(
             title = ""
             amountText = ""
             selectedCategory = ExpenseCategory.FOOD
+            selectedCardId = userCards.find { it.isPrimary }?.id ?: userCards.firstOrNull()?.id
             selectedDate = System.currentTimeMillis()
             note = ""
             isGrocery = false
@@ -190,7 +197,7 @@ fun AddEditExpenseBottomSheet(
                     amountText = it
                     if (isError && it.isNotBlank()) isError = false
                 },
-                label = { Text("Amount ($) *") },
+                label = { Text("Amount ($rupeeSymbol) *") },
                 placeholder = { Text("0.00") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 isError = isError && (amountText.toDoubleOrNull() == null || amountText.toDoubleOrNull()!! <= 0),
@@ -198,6 +205,57 @@ fun AddEditExpenseBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             )
+
+            // Payment Card / Account Selector
+            if (userCards.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Paid With (Card / Account)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        userCards.forEach { card ->
+                            val isSelected = selectedCardId == card.id
+                            Surface(
+                                onClick = { selectedCardId = card.id },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CreditCard,
+                                        contentDescription = card.cardName,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "${card.cardName} (•••• ${card.cardNumberLast4})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             // Category Selector (Grid/FlowRow)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -460,7 +518,8 @@ fun AddEditExpenseBottomSheet(
                                 date = selectedDate,
                                 note = note.trim(),
                                 isGrocery = isGrocery || selectedCategory == ExpenseCategory.GROCERIES || groceryItems.isNotEmpty(),
-                                groceryItems = groceryItems
+                                groceryItems = groceryItems,
+                                cardId = selectedCardId
                             )
                             onSaveExpense(savedExpense)
                             onDismiss()
@@ -499,7 +558,7 @@ fun AddEditExpenseBottomSheet(
                 if (selectedCategory != ExpenseCategory.GROCERIES) {
                     selectedCategory = ExpenseCategory.GROCERIES
                 }
-                amountText = String.format(Locale.US, "%.2f", grandTotal)
+                amountText = String.format(currencyCodeRegion, "%.2f", grandTotal)
                 if (title.isBlank()) {
                     title = "Grocery Receipt"
                 }

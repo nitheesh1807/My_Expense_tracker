@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.Expense
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,8 +47,8 @@ fun ExpenseListItemCard(
     onDeleteExpense: (Expense) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
+    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
 
     Card(
         modifier = modifier

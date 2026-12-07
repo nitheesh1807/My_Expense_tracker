@@ -7,12 +7,12 @@ import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.ui.graphics.vector.ImageVector
 import nith.daily.myexpensetracker.data.model.AutoPay
+import nith.daily.myexpensetracker.data.model.AutoPayFrequency
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.DebtType
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
-
-import nith.daily.myexpensetracker.data.model.AutoPayFrequency
+import nith.daily.myexpensetracker.data.model.UserCard
 
 enum class AppTab(val title: String, val icon: ImageVector) {
     EXPENSES("Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
@@ -31,6 +31,7 @@ data class ExpenseUiState(
     val expenses: List<Expense> = emptyList(),
     val autoPays: List<AutoPay> = emptyList(),
     val debts: List<DebtItem> = emptyList(),
+    val userCards: List<UserCard> = emptyList(),
     val activeTab: AppTab = AppTab.EXPENSES,
     val selectedPeriod: FilterPeriod = FilterPeriod.MONTHLY,
     val selectedCategoryFilter: ExpenseCategory? = null,
@@ -40,8 +41,39 @@ data class ExpenseUiState(
     val autoPayToEdit: AutoPay? = null,
     val showAddDebtDialog: Boolean = false,
     val debtToEdit: DebtItem? = null,
+    val showAddEditCardDialog: Boolean = false,
+    val cardToEdit: UserCard? = null,
     val selectedExpenseForDetail: Expense? = null
 ) {
+    val primaryCard: UserCard?
+        get() = userCards.find { it.isPrimary } ?: userCards.firstOrNull()
+
+    fun getSpentForCard(cardId: String): Double {
+        val isPrimary = primaryCard?.id == cardId
+        val cardExpenses = expenses.filter {
+            it.cardId == cardId || (isPrimary && it.cardId == null)
+        }.sumOf { it.amount }
+
+        // Also add paid auto-pays if this is primary card
+        val paidAutoPays = if (isPrimary) autoPays.filter { it.isPaid }.sumOf { it.amount } else 0.0
+        return cardExpenses + paidAutoPays
+    }
+
+    fun getAvailableBalanceForCard(card: UserCard): Double {
+        return card.totalLimitOrBalance - getSpentForCard(card.id)
+    }
+
+    fun getProgressForCard(card: UserCard): Float {
+        if (card.totalLimitOrBalance <= 0) return 1.0f
+        return (getSpentForCard(card.id) / card.totalLimitOrBalance).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    val totalAvailableAcrossAllCards: Double
+        get() = userCards.sumOf { getAvailableBalanceForCard(it) }
+
+    val totalCardSpent: Double
+        get() = userCards.sumOf { getSpentForCard(it.id) }
+
     val dailySpent: Double
         get() {
             val now = System.currentTimeMillis()
@@ -103,7 +135,6 @@ data class ExpenseUiState(
                     if (expense.groceryItems.isNotEmpty()) {
                         expense.groceryItems.sumOf { it.gstAmount }
                     } else {
-                        // Fallback assuming default 5% GST if not itemized
                         expense.amount * (5.0 / 105.0)
                     }
                 }

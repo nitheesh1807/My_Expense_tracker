@@ -1,16 +1,19 @@
 package nith.daily.myexpensetracker
 
+import nith.daily.myexpensetracker.data.local.entity.toDomain
+import nith.daily.myexpensetracker.data.local.entity.toEntity
 import nith.daily.myexpensetracker.data.model.AutoPay
+import nith.daily.myexpensetracker.data.model.CardType
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.DebtType
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.GroceryItem
+import nith.daily.myexpensetracker.data.model.UserCard
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
 import nith.daily.myexpensetracker.ui.viewmodel.ExpenseViewModel
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,9 +44,6 @@ class ExpenseTrackerUnitTest {
             GroceryItem(name = "Milk", quantity = 2.0, unitPrice = 3.0, gstPercent = 5.0),
             GroceryItem(name = "Rice", quantity = 1.0, unitPrice = 10.0, gstPercent = 12.0)
         )
-        // Subtotal = 6.0 + 10.0 = 16.0
-        // GST = 0.30 + 1.20 = 1.50
-        // Grand Total = 17.50
 
         val expenses = listOf(
             Expense(
@@ -82,6 +82,56 @@ class ExpenseTrackerUnitTest {
         assertEquals(80.00, state.totalPendingDues, 0.001)
         assertNotNull(state.highestSpendingCategory)
         assertEquals(ExpenseCategory.FOOD, state.highestSpendingCategory?.first)
+    }
+
+    @Test
+    fun multiCard_balances_updateAutomaticallyPerCard() {
+        val debitCard = UserCard(id = "card_1", cardName = "Debit", cardType = CardType.DEBIT, totalLimitOrBalance = 1000.00, isPrimary = true)
+        val creditCard = UserCard(id = "card_2", cardName = "Credit", cardType = CardType.CREDIT, totalLimitOrBalance = 2000.00, isPrimary = false)
+
+        val expenses = listOf(
+            Expense(title = "Coffee", amount = 100.00, category = ExpenseCategory.FOOD, cardId = "card_1"),
+            Expense(title = "Shopping", amount = 500.00, category = ExpenseCategory.SHOPPING, cardId = "card_2")
+        )
+
+        val state = ExpenseUiState(
+            userCards = listOf(debitCard, creditCard),
+            expenses = expenses
+        )
+
+        assertEquals(100.00, state.getSpentForCard("card_1"), 0.001)
+        assertEquals(900.00, state.getAvailableBalanceForCard(debitCard), 0.001)
+
+        assertEquals(500.00, state.getSpentForCard("card_2"), 0.001)
+        assertEquals(1500.00, state.getAvailableBalanceForCard(creditCard), 0.001)
+
+        assertEquals(2400.00, state.totalAvailableAcrossAllCards, 0.001)
+    }
+
+    @Test
+    fun userCard_entityMapping_isAccurate() {
+        val card = UserCard(
+            id = "test_card",
+            cardHolder = "Jane Doe",
+            cardName = "Travel Card",
+            cardNumberLast4 = "1234",
+            cardType = CardType.CREDIT,
+            totalLimitOrBalance = 7500.00,
+            cardColorIndex = 2,
+            isPrimary = true
+        )
+
+        val entity = card.toEntity()
+        val mappedBack = entity.toDomain()
+
+        assertEquals(card.id, mappedBack.id)
+        assertEquals(card.cardHolder, mappedBack.cardHolder)
+        assertEquals(card.cardName, mappedBack.cardName)
+        assertEquals(card.cardNumberLast4, mappedBack.cardNumberLast4)
+        assertEquals(card.cardType, mappedBack.cardType)
+        assertEquals(card.totalLimitOrBalance, mappedBack.totalLimitOrBalance, 0.001)
+        assertEquals(card.cardColorIndex, mappedBack.cardColorIndex)
+        assertEquals(card.isPrimary, mappedBack.isPrimary)
     }
 
     @Test

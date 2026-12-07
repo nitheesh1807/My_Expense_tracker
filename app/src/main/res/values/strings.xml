@@ -1,3 +1,27 @@
 <resources>
     <string name="app_name">My Expense tracker</string>
+    <string name="edit_debt_record_text">Edit Debt Record</string>
+    <string name="add_debt_loan_record_text">Add Debt / Loan Record</string>
+    <string name="delete_debt_record_text">Delete Debt Record</string>
+    <string name="record_type_text">Record Type</string>
+    <string name="lent_owed_to_me_text">Lent (Owed to Me)</string>
+    <string name="borrowed_i_owe_text">Borrowed (I Owe)</string>
+    <string name="person_name_text">Person Name *</string>
+    <string name="person_name_ex__text">e.g. Alex Rivera</string>
+    <string name="amount_text">Amount (%1$s) *</string>
+    <string name="note_description_text">Note / Description</string>
+    <string name="note_desc_ex_text">e.g. Dinner split, Concert tickets</string>
+    <string name="status_text">Status: %1$s</string>
+    <string name="settled_text">Settled</string>
+    <string name="pending_text">Pending</string>
+    <string name="mark_pending_text">Mark Pending</string>
+    <string name="mark_settled_text">Mark Settled</string>
+    <string name="save_changes_text">Save Changes</string>
+    <string name="save_debt_record_text">Save Debt Record</string>
+    <string name="cancel_text">Cancel</string>
+    <string name="add_debt_error_text">Please enter person name and valid positive amount</string>
+    <string name="add_expense_text">Add Expense</string>
+    <string name="add_auto_pay_bill_text">Add Auto-Pay Bill</string>
+    <string name="add_debt_record_text">Add Debt Record</string>
+    <string name="recent_transactions_text">Recent Transactions</string>
 </resources>

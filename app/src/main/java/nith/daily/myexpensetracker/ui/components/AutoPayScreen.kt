@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -54,12 +53,12 @@ import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.AutoPayFrequency
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.theme.MyExpenseTrackerTheme
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun AutoPayScreen(
@@ -70,68 +69,70 @@ fun AutoPayScreen(
     onDeleteAutoPay: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
 
-        // Top Overview Card
-        AutoPayOverviewCard(
-            totalCommitment = uiState.totalMonthlyAutoPayCommitment,
-            totalPendingAmount = uiState.totalPendingAutoPayAmount,
-            paidCount = uiState.autoPayPaidCount,
-            pendingCount = uiState.autoPayPendingCount
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Recurring Bills (${uiState.autoPays.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+            // Top Overview Card
+            AutoPayOverviewCard(
+                totalCommitment = uiState.totalMonthlyAutoPayCommitment,
+                totalPendingAmount = uiState.totalPendingAutoPayAmount,
+                paidCount = uiState.autoPayPaidCount,
+                pendingCount = uiState.autoPayPendingCount
             )
+        }
 
-            Button(
-                onClick = onOpenAddAutoPay,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                Text(
+                    text = "Recurring Bills (${uiState.autoPays.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Bill", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+
+                Button(
+                    onClick = onOpenAddAutoPay,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add Bill", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
         if (uiState.autoPays.isEmpty()) {
-            AutoPayEmptyState(onAddClick = onOpenAddAutoPay)
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(uiState.autoPays, key = { it.id }) { autoPay ->
-                    AutoPayItemCard(
-                        autoPay = autoPay,
-                        onTogglePaid = { onToggleAutoPay(autoPay.id) },
-                        onEdit = { onOpenEditAutoPay(autoPay) },
-                        onDelete = { onDeleteAutoPay(autoPay.id) }
-                    )
-                }
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
+            item {
+                AutoPayEmptyState(onAddClick = onOpenAddAutoPay)
             }
+        } else {
+            items(uiState.autoPays, key = { it.id }) { autoPay ->
+                AutoPayItemCard(
+                    autoPay = autoPay,
+                    onTogglePaid = { onToggleAutoPay(autoPay.id) },
+                    onEdit = { onOpenEditAutoPay(autoPay) },
+                    onDelete = { onDeleteAutoPay(autoPay.id) }
+                )
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -143,7 +144,7 @@ fun AutoPayOverviewCard(
     paidCount: Int,
     pendingCount: Int
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
     val totalCount = paidCount + pendingCount
     val progress = if (totalCount > 0) paidCount.toFloat() / totalCount else 0f
 
@@ -304,8 +305,8 @@ fun AutoPayItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val currencyFormat = remember { NumberFormat.getCurrencyInstance(Locale.US) }
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.US) }
+    val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
+    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
     val now = System.currentTimeMillis()
 
     // Calculate due status logic
@@ -528,7 +529,7 @@ fun AutoPayItemCard(
 fun AutoPayEmptyState(onAddClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(vertical = 48.dp),
         contentAlignment = Alignment.Center
     ) {
