@@ -25,6 +25,9 @@ interface DebtDao {
     @Query("DELETE FROM debts WHERE id = :debtId")
     suspend fun deleteDebtById(debtId: String)
 
+    @Query("DELETE FROM debts")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM debts")
     suspend fun getCount(): Int
 }

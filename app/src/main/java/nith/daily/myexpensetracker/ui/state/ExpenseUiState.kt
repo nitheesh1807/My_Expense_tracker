@@ -43,6 +43,7 @@ data class ExpenseUiState(
     val debtToEdit: DebtItem? = null,
     val showAddEditCardDialog: Boolean = false,
     val cardToEdit: UserCard? = null,
+    val showBackupRestoreDialog: Boolean = false,
     val selectedExpenseForDetail: Expense? = null
 ) {
     val primaryCard: UserCard?

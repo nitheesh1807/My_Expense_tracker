@@ -522,6 +522,37 @@ class ExpenseViewModel @JvmOverloads constructor(
         }
     }
 
+    fun openBackupRestoreDialog() {
+        _uiState.update { it.copy(showBackupRestoreDialog = true) }
+    }
+
+    fun closeBackupRestoreDialog() {
+        _uiState.update { it.copy(showBackupRestoreDialog = false) }
+    }
+
+    fun restoreBackupData(
+        cards: List<UserCard>,
+        expenses: List<Expense>,
+        autoPays: List<AutoPay>,
+        debts: List<DebtItem>
+    ) {
+        val repo = repository
+        if (repo != null) {
+            viewModelScope.launch {
+                repo.restoreAllData(cards, expenses, autoPays, debts)
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    userCards = cards,
+                    expenses = expenses,
+                    autoPays = autoPays,
+                    debts = debts
+                )
+            }
+        }
+    }
+
     fun showAddExpenseDialog(show: Boolean) {
         _uiState.update { it.copy(showAddExpenseSheet = show, expenseToEdit = null) }
     }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -30,11 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import nith.daily.myexpensetracker.R
 import nith.daily.myexpensetracker.data.model.CardType
 import nith.daily.myexpensetracker.data.model.UserCard
+import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
 import java.util.UUID
 
 @Composable
@@ -91,7 +93,7 @@ fun AddEditCardDialog(
                 OutlinedTextField(
                     value = cardName,
                     onValueChange = { cardName = it },
-                    label = { Text("Card Name (e.g. HDFC Sapphire)") },
+                    label = { Text(stringResource(R.string.card_name_placeholder_text)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -99,7 +101,7 @@ fun AddEditCardDialog(
                 OutlinedTextField(
                     value = cardHolder,
                     onValueChange = { cardHolder = it },
-                    label = { Text("Card Holder Name") },
+                    label = { Text(stringResource(R.string.card_holder_placeholder_text)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -107,7 +109,7 @@ fun AddEditCardDialog(
                 OutlinedTextField(
                     value = cardNumberLast4,
                     onValueChange = { if (it.length <= 4) cardNumberLast4 = it },
-                    label = { Text("Last 4 Digits (Optional)") },
+                    label = { Text(stringResource(R.string.last_4_digits_placeholder_text)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -117,7 +119,7 @@ fun AddEditCardDialog(
                     value = totalLimitText,
                     onValueChange = { totalLimitText = it },
                     label = {
-                        Text(if (selectedCardType == CardType.CREDIT) "Total Credit Limit ($)" else "Starting Balance ($)")
+                        Text(if (selectedCardType == CardType.CREDIT) "Total Credit Limit ($rupeeSymbol)" else "Starting Balance ($rupeeSymbol)")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -125,7 +127,7 @@ fun AddEditCardDialog(
                 )
 
                 Text(
-                    text = "Select Theme Color:",
+                    text = stringResource(R.string.select_theme_placeholder_text),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -174,8 +176,23 @@ fun AddEditCardDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (cardToEdit != null) {
+                    TextButton(
+                        onClick = {
+                            onDeleteCard(cardToEdit.id)
+                            onDismiss()
+                        }
+                    ) {
+                        Text("Delete Card", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         }
     )

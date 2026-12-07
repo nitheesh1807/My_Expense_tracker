@@ -55,7 +55,7 @@ class ExpenseRepository(
         val defaultCreditCard = UserCard(
             id = "card_credit_rewards",
             cardHolder = "Alex Morgan",
-            cardName = "Sapphire Rewards",
+            cardName = "Sapphire Rewards Credit",
             cardNumberLast4 = "4921",
             cardType = CardType.CREDIT,
             totalLimitOrBalance = 3500.00,
@@ -243,5 +243,22 @@ class ExpenseRepository(
 
     suspend fun deleteUserCard(cardId: String) {
         userCardDao.deleteUserCardById(cardId)
+    }
+
+    suspend fun restoreAllData(
+        newCards: List<UserCard>,
+        newExpenses: List<Expense>,
+        newAutoPays: List<AutoPay>,
+        newDebts: List<DebtItem>
+    ) {
+        userCardDao.deleteAll()
+        expenseDao.deleteAll()
+        autoPayDao.deleteAll()
+        debtDao.deleteAll()
+
+        if (newCards.isNotEmpty()) userCardDao.insertAll(newCards.map { it.toEntity() })
+        if (newExpenses.isNotEmpty()) expenseDao.insertAll(newExpenses.map { it.toEntity() })
+        if (newAutoPays.isNotEmpty()) autoPayDao.insertAll(newAutoPays.map { it.toEntity() })
+        if (newDebts.isNotEmpty()) debtDao.insertAll(newDebts.map { it.toEntity() })
     }
 }

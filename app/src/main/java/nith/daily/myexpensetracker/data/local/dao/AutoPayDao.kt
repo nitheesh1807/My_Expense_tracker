@@ -25,6 +25,9 @@ interface AutoPayDao {
     @Query("DELETE FROM autopays WHERE id = :autoPayId")
     suspend fun deleteAutoPayById(autoPayId: String)
 
+    @Query("DELETE FROM autopays")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM autopays")
     suspend fun getCount(): Int
 }

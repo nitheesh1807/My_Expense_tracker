@@ -21,6 +21,9 @@ interface UserCardDao {
     @Query("DELETE FROM user_cards WHERE id = :cardId")
     suspend fun deleteUserCardById(cardId: String)
 
+    @Query("DELETE FROM user_cards")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM user_cards")
     suspend fun getCount(): Int
 }

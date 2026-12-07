@@ -1,8 +1,11 @@
 package nith.daily.myexpensetracker
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +21,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,11 +37,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nith.daily.myexpensetracker.data.backup.BackupManager
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.Expense
@@ -48,6 +55,7 @@ import nith.daily.myexpensetracker.ui.components.AddEditCardDialog
 import nith.daily.myexpensetracker.ui.components.AddEditExpenseBottomSheet
 import nith.daily.myexpensetracker.ui.components.AnalyticsScreen
 import nith.daily.myexpensetracker.ui.components.AutoPayScreen
+import nith.daily.myexpensetracker.ui.components.BackupRestoreDialog
 import nith.daily.myexpensetracker.ui.components.DashboardTopSection
 import nith.daily.myexpensetracker.ui.components.DebtTrackerScreen
 import nith.daily.myexpensetracker.ui.components.ExpenseListItemCard
@@ -93,7 +101,10 @@ class MainActivity : ComponentActivity() {
                     onOpenEditCard = viewModel::openEditCardDialog,
                     onCloseAddEditCard = viewModel::closeAddEditCardDialog,
                     onSaveCard = viewModel::saveUserCard,
-                    onDeleteCard = viewModel::deleteUserCard
+                    onDeleteCard = viewModel::deleteUserCard,
+                    onOpenBackupRestore = viewModel::openBackupRestoreDialog,
+                    onCloseBackupRestore = viewModel::closeBackupRestoreDialog,
+                    onRestoreData = viewModel::restoreBackupData
                 )
             }
         }
@@ -128,8 +139,59 @@ fun ExpenseTrackerApp(
     onOpenEditCard: (UserCard) -> Unit = {},
     onCloseAddEditCard: () -> Unit = {},
     onSaveCard: (UserCard) -> Unit = {},
-    onDeleteCard: (String) -> Unit = {}
+    onDeleteCard: (String) -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
+    onCloseBackupRestore: () -> Unit = {},
+    onRestoreData: (List<UserCard>, List<Expense>, List<AutoPay>, List<DebtItem>) -> Unit = { _, _, _, _ -> }
 ) {
+    val context = LocalContext.current
+
+    // Activity Result Launcher for Exporting Backup JSON File (supports device or Google Drive)
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val json = BackupManager.createBackupJson(uiState)
+                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    outputStream.write(json.toByteArray())
+                }
+                Toast.makeText(context, "Backup exported successfully!", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // Activity Result Launcher for Importing Backup JSON File (supports device or Google Drive)
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    inputStream.bufferedReader().use { it.readText() }
+                }
+                if (!json.isNullOrBlank()) {
+                    val parsed = BackupManager.parseBackupJson(json)
+                    onRestoreData(
+                        parsed.userCards,
+                        parsed.expenses,
+                        parsed.autoPays,
+                        parsed.debts
+                    )
+                    Toast.makeText(
+                        context,
+                        "Restored ${parsed.expenses.size} expenses & ${parsed.userCards.size} cards!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Import failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -144,6 +206,15 @@ fun ExpenseTrackerApp(
                             text = "Smart Financial Dashboard",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onOpenBackupRestore) {
+                        Icon(
+                            imageVector = Icons.Default.CloudSync,
+                            contentDescription = "Backup & Cloud Storage",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 },
@@ -319,6 +390,16 @@ fun ExpenseTrackerApp(
                 onSaveCard = onSaveCard,
                 onDeleteCard = onDeleteCard,
                 onDismiss = onCloseAddEditCard
+            )
+        }
+
+        // Backup & Restore Dialog
+        if (uiState.showBackupRestoreDialog) {
+            BackupRestoreDialog(
+                uiState = uiState,
+                onExportBackup = { exportLauncher.launch("expense_tracker_backup.json") },
+                onImportBackup = { importLauncher.launch("*/*") },
+                onDismiss = onCloseBackupRestore
             )
         }
     }

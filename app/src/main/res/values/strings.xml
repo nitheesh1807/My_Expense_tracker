@@ -24,4 +24,20 @@
     <string name="add_auto_pay_bill_text">Add Auto-Pay Bill</string>
     <string name="add_debt_record_text">Add Debt Record</string>
     <string name="recent_transactions_text">Recent Transactions</string>
+    <string name="export_save_to_google_drive_device_text">Export / Save to Google Drive / Device</string>
+    <string name="import_restore_from_google_drive_file_text">Import / Restore from Google Drive / File</string>
+    <string name="close_text">Close</string>
+    <string name="import_backup_text">Import Backup</string>
+    <string name="export_backup_text">Export Backup</string>
+    <string name="current_app_records_text">Current App Records:</string>
+    <string name="back_up_description_text">When exporting, select Google Drive in the Android system file picker to save your backup directly to Google Drive cloud storage!</string>
+    <string name="google_drive_cloud_sync_text"><![CDATA[Google Drive & Cloud Sync]]></string>
+    <string name="export_json_backup_text">Export your financial data as a JSON file or restore from a previous backup.</string>
+    <string name="backup_cloud_storage_text"><![CDATA[Backup & Cloud Storage]]></string>
+    <string name="google_drive_integration_text">Google Drive Integration</string>
+    <string name="backup_details_count_text"><![CDATA[• %1$d Cards & Accounts\n• %2$d Expenses & Receipts\n• %3$d Auto-Pay Bills\n• %4$d Debt Records]]></string>
+    <string name="card_name_placeholder_text">Card Name (e.g. HDFC Sapphire)</string>
+    <string name="card_holder_placeholder_text">Card Holder Name</string>
+    <string name="last_4_digits_placeholder_text">Last 4 Digits (Optional)</string>
+    <string name="select_theme_placeholder_text">Select Theme Color:</string>
 </resources>
