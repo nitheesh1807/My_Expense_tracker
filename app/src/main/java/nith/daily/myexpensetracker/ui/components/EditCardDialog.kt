@@ -8,14 +8,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,13 +54,16 @@ fun AddEditCardDialog(
     var cardNumberLast4 by remember { mutableStateOf(cardToEdit?.cardNumberLast4 ?: "") }
     var selectedCardType by remember { mutableStateOf(cardToEdit?.cardType ?: CardType.DEBIT) }
     var totalLimitText by remember { mutableStateOf(cardToEdit?.totalLimitOrBalance?.toString() ?: "5000.00") }
+    var addAmountText by remember { mutableStateOf("") }
+    var isTopUpMode by remember { mutableStateOf(cardToEdit != null) } // Default to Add/TopUp mode if editing
     var selectedCardColorIndex by remember { mutableIntStateOf(cardToEdit?.cardColorIndex ?: 0) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (cardToEdit != null) "Edit Card" else "Add New Payment Card",
+                text = if (cardToEdit != null) "Edit Card & Balance" else "Add New Payment Card",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -115,16 +121,89 @@ fun AddEditCardDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = totalLimitText,
-                    onValueChange = { totalLimitText = it },
-                    label = {
-                        Text(if (selectedCardType == CardType.CREDIT) "Total Credit Limit ($rupeeSymbol)" else "Starting Balance ($rupeeSymbol)")
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Balance Update Mode Selector if editing
+                if (cardToEdit != null) {
+                    Text(
+                        text = "Balance Update Mode:",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = isTopUpMode,
+                            onClick = { isTopUpMode = true },
+                            label = { Text("+ Add / Top Up Money", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+
+                        FilterChip(
+                            selected = !isTopUpMode,
+                            onClick = { isTopUpMode = false },
+                            label = { Text("Set Total Limit", style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+
+                    if (isTopUpMode) {
+                        OutlinedTextField(
+                            value = addAmountText,
+                            onValueChange = { addAmountText = it },
+                            label = { Text("Amount to Add / Top Up ($rupeeSymbol)") },
+                            placeholder = { Text("e.g. 500.00") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        val addAmount = addAmountText.toDoubleOrNull() ?: 0.0
+                        val newTotal = cardToEdit.totalLimitOrBalance + addAmount
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Current Limit: $rupeeSymbol${cardToEdit.totalLimitOrBalance}  →  New Total: $rupeeSymbol$newTotal",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = totalLimitText,
+                            onValueChange = { totalLimitText = it },
+                            label = {
+                                Text(if (selectedCardType == CardType.CREDIT) "Set Total Limit ($rupeeSymbol)" else "Set Total Balance ($rupeeSymbol)")
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = totalLimitText,
+                        onValueChange = { totalLimitText = it },
+                        label = {
+                            Text(if (selectedCardType == CardType.CREDIT) "Total Credit Limit ($rupeeSymbol)" else "Starting Balance ($rupeeSymbol)")
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Text(
                     text = stringResource(R.string.select_theme_placeholder_text),
@@ -158,14 +237,20 @@ fun AddEditCardDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val limit = totalLimitText.toDoubleOrNull() ?: 5000.0
+                    val finalLimit = if (cardToEdit != null && isTopUpMode) {
+                        val added = addAmountText.toDoubleOrNull() ?: 0.0
+                        cardToEdit.totalLimitOrBalance + added
+                    } else {
+                        totalLimitText.toDoubleOrNull() ?: cardToEdit?.totalLimitOrBalance ?: 5000.0
+                    }
+
                     val updated = UserCard(
                         id = cardToEdit?.id ?: UUID.randomUUID().toString(),
                         cardName = cardName.ifBlank { if (selectedCardType == CardType.CREDIT) "Credit Card" else "Cash Account" },
                         cardHolder = cardHolder.ifBlank { "Alex Morgan" },
                         cardNumberLast4 = cardNumberLast4.ifBlank { "1234" },
                         cardType = selectedCardType,
-                        totalLimitOrBalance = limit,
+                        totalLimitOrBalance = finalLimit,
                         cardColorIndex = selectedCardColorIndex,
                         isPrimary = cardToEdit?.isPrimary ?: false
                     )
@@ -182,10 +267,7 @@ fun AddEditCardDialog(
             ) {
                 if (cardToEdit != null) {
                     TextButton(
-                        onClick = {
-                            onDeleteCard(cardToEdit.id)
-                            onDismiss()
-                        }
+                        onClick = { showDeleteConfirmDialog = true }
                     ) {
                         Text("Delete Card", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
@@ -196,4 +278,17 @@ fun AddEditCardDialog(
             }
         }
     )
+
+    // Delete Confirmation Prompt
+    if (showDeleteConfirmDialog && cardToEdit != null) {
+        DeleteConfirmationDialog(
+            title = "Delete Payment Card?",
+            message = "Are you sure you want to delete '${cardToEdit.cardName}'? This action cannot be undone.",
+            onConfirmDelete = {
+                onDeleteCard(cardToEdit.id)
+                onDismiss()
+            },
+            onDismiss = { showDeleteConfirmDialog = false }
+        )
+    }
 }

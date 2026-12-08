@@ -48,7 +48,9 @@ fun DashboardTopSection(
     modifier: Modifier = Modifier,
     onAddCard: () -> Unit = {},
     onEditCard: (UserCard) -> Unit = {},
-    onDeleteCard: (String) -> Unit = {}
+    onDeleteCard: (String) -> Unit = {},
+    onDismissNotification: (String) -> Unit = {},
+    onClearAllNotifications: () -> Unit = {}
 ) {
     val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
 
@@ -56,6 +58,13 @@ fun DashboardTopSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // High-Priority Top Custom Notification Banner
+        NotificationTopBanner(
+            notifications = uiState.notifications,
+            onDismissNotification = onDismissNotification,
+            onClearAll = onClearAllNotifications
+        )
+
         // Prominent Payment Card Section showing Available Amount
         PaymentCardSection(
             uiState = uiState,
@@ -146,6 +155,11 @@ fun DashboardTopSection(
                 }
             }
         }
+
+        // Monthly Product Usage Breakdown Card (Collapsible & Scrollable Dropdown)
+        MonthlyProductUsageCard(
+            expenses = uiState.expenses
+        )
 
         // Category Spending Summary Bar
         CategorySpendingSummaryBar(uiState = uiState)

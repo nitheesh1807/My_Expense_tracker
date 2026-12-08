@@ -366,6 +366,7 @@ fun PersonDebtCard(
 ) {
     val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     val isLent = debt.type == DebtType.LENT
 
@@ -541,7 +542,7 @@ fun PersonDebtCard(
                     }
 
                     IconButton(
-                        onClick = onDelete,
+                        onClick = { showDeleteConfirmDialog = true },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
@@ -554,6 +555,16 @@ fun PersonDebtCard(
                 }
             }
         }
+    }
+
+    // Delete Confirmation Dialog Prompt
+    if (showDeleteConfirmDialog) {
+        DeleteConfirmationDialog(
+            title = "Delete Debt Record?",
+            message = "Are you sure you want to delete the debt record for '${debt.personName}'? This action cannot be undone.",
+            onConfirmDelete = onDelete,
+            onDismiss = { showDeleteConfirmDialog = false }
+        )
     }
 }
 

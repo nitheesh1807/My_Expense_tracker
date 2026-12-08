@@ -85,6 +85,38 @@ class ExpenseTrackerUnitTest {
     }
 
     @Test
+    fun recentTransactions_limitsToTop5ByDefault_andFiltersBySearchQuery() {
+        val now = System.currentTimeMillis()
+        val expenses = (1..10).map { i ->
+            Expense(
+                title = "Expense item $i",
+                amount = i * 10.0,
+                category = ExpenseCategory.FOOD,
+                date = now,
+                note = if (i == 7) "cinema ticket" else ""
+            )
+        }
+
+        val state = ExpenseUiState(
+            expenses = expenses,
+            selectedPeriod = FilterPeriod.ALL,
+            showAllTransactions = false
+        )
+
+        // By default, shows top 5 items
+        assertEquals(5, state.recentTransactions.size)
+
+        // Searching "cinema" finds item 7
+        val searchedState = state.copy(searchQuery = "cinema")
+        assertEquals(1, searchedState.recentTransactions.size)
+        assertEquals("Expense item 7", searchedState.recentTransactions.first().title)
+
+        // Showing all expands to 10
+        val showAllState = state.copy(showAllTransactions = true)
+        assertEquals(10, showAllState.recentTransactions.size)
+    }
+
+    @Test
     fun multiCard_balances_updateAutomaticallyPerCard() {
         val debitCard = UserCard(id = "card_1", cardName = "Debit", cardType = CardType.DEBIT, totalLimitOrBalance = 1000.00, isPrimary = true)
         val creditCard = UserCard(id = "card_2", cardName = "Credit", cardType = CardType.CREDIT, totalLimitOrBalance = 2000.00, isPrimary = false)

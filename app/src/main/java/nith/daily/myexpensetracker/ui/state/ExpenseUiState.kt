@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.ui.graphics.vector.ImageVector
+import nith.daily.myexpensetracker.data.model.AppNotification
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.AutoPayFrequency
 import nith.daily.myexpensetracker.data.model.DebtItem
@@ -13,6 +14,9 @@ import nith.daily.myexpensetracker.data.model.DebtType
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.UserCard
+import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
+import java.text.SimpleDateFormat
+import java.util.Date
 
 enum class AppTab(val title: String, val icon: ImageVector) {
     EXPENSES("Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
@@ -32,9 +36,12 @@ data class ExpenseUiState(
     val autoPays: List<AutoPay> = emptyList(),
     val debts: List<DebtItem> = emptyList(),
     val userCards: List<UserCard> = emptyList(),
+    val notifications: List<AppNotification> = emptyList(),
     val activeTab: AppTab = AppTab.EXPENSES,
     val selectedPeriod: FilterPeriod = FilterPeriod.MONTHLY,
     val selectedCategoryFilter: ExpenseCategory? = null,
+    val searchQuery: String = "",
+    val showAllTransactions: Boolean = false,
     val showAddExpenseSheet: Boolean = false,
     val expenseToEdit: Expense? = null,
     val showAddAutoPayDialog: Boolean = false,
@@ -55,8 +62,10 @@ data class ExpenseUiState(
             it.cardId == cardId || (isPrimary && it.cardId == null)
         }.sumOf { it.amount }
 
-        // Also add paid auto-pays if this is primary card
-        val paidAutoPays = if (isPrimary) autoPays.filter { it.isPaid }.sumOf { it.amount } else 0.0
+        val paidAutoPays = autoPays.filter {
+            it.isPaid && (it.cardId == cardId || (isPrimary && it.cardId == null))
+        }.sumOf { it.amount }
+
         return cardExpenses + paidAutoPays
     }
 
@@ -180,6 +189,7 @@ data class ExpenseUiState(
     val filteredExpenses: List<Expense>
         get() {
             val now = System.currentTimeMillis()
+            val dateFormat = SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion)
             return expenses.filter { expense ->
                 val matchesPeriod = when (selectedPeriod) {
                     FilterPeriod.WEEKLY -> (now - expense.date) <= (7 * 24 * 60 * 60 * 1000L)
@@ -187,7 +197,24 @@ data class ExpenseUiState(
                     FilterPeriod.ALL -> true
                 }
                 val matchesCategory = selectedCategoryFilter == null || expense.category == selectedCategoryFilter
-                matchesPeriod && matchesCategory
+
+                val query = searchQuery.trim()
+                val matchesSearch = query.isBlank() ||
+                    expense.title.contains(query, ignoreCase = true) ||
+                    expense.note.contains(query, ignoreCase = true) ||
+                    expense.category.displayName.contains(query, ignoreCase = true) ||
+                    dateFormat.format(Date(expense.date)).contains(query, ignoreCase = true) ||
+                    expense.groceryItems.any { it.name.contains(query, ignoreCase = true) }
+
+                matchesPeriod && matchesCategory && matchesSearch
             }
+        }
+
+    val recentTransactions: List<Expense>
+        get() {
+            if (searchQuery.isNotBlank() || showAllTransactions) {
+                return filteredExpenses
+            }
+            return filteredExpenses.take(5)
         }
 }

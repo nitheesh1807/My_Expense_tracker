@@ -161,6 +161,11 @@ fun AnalyticsScreen(
             currencyFormat = currencyFormat
         )
 
+        // Monthly Product Usage Breakdown Card (Collapsible & Scrollable Dropdown)
+        MonthlyProductUsageCard(
+            expenses = uiState.expenses
+        )
+
         // Section 3: Summary Statistics Cards Grid
         SummaryStatisticsSection(
             uiState = uiState,

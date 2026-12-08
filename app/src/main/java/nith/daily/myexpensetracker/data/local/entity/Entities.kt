@@ -36,7 +36,8 @@ data class AutoPayEntity(
     val frequency: String,
     val dueDate: Long,
     val isPaid: Boolean,
-    val provider: String
+    val provider: String,
+    val cardId: String? = null
 )
 
 @Entity(tableName = "debts")
@@ -149,7 +150,8 @@ fun AutoPayEntity.toDomain(): AutoPay {
         frequency = freq,
         dueDate = dueDate,
         isPaid = isPaid,
-        provider = provider
+        provider = provider,
+        cardId = cardId
     )
 }
 
@@ -162,7 +164,8 @@ fun AutoPay.toEntity(): AutoPayEntity {
         frequency = frequency.name,
         dueDate = dueDate,
         isPaid = isPaid,
-        provider = provider
+        provider = provider,
+        cardId = cardId
     )
 }
 

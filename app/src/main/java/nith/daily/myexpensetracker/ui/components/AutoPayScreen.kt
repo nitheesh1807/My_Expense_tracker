@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,13 +36,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -309,6 +313,9 @@ fun AutoPayItemCard(
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
     val now = System.currentTimeMillis()
 
+    var showUntogglePrompt by remember { mutableStateOf(false) }
+    var showDeletePrompt by remember { mutableStateOf(false) }
+
     // Calculate due status logic
     val daysUntilDue = ((autoPay.dueDate - now) / (1000 * 60 * 60 * 24)).toInt()
     val isDueSoon = !autoPay.isPaid && daysUntilDue <= 3
@@ -481,7 +488,14 @@ fun AutoPayItemCard(
                 ) {
                     Switch(
                         checked = autoPay.isPaid,
-                        onCheckedChange = { onTogglePaid() },
+                        onCheckedChange = {
+                            if (autoPay.isPaid) {
+                                // Toggling OFF -> prompt confirmation alert
+                                showUntogglePrompt = true
+                            } else {
+                                onTogglePaid()
+                            }
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.primary,
                             checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
@@ -509,7 +523,7 @@ fun AutoPayItemCard(
                     }
 
                     IconButton(
-                        onClick = onDelete,
+                        onClick = { showDeletePrompt = true },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
@@ -522,6 +536,45 @@ fun AutoPayItemCard(
                 }
             }
         }
+    }
+
+    // Prompt Alert when turning off Auto-Pay / Auto-Renew
+    if (showUntogglePrompt) {
+        AlertDialog(
+            onDismissRequest = { showUntogglePrompt = false },
+            title = { Text("Pause / Untag Auto-Pay?", fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to untag '${autoPay.title}' as paid? This will reverse the auto-paid status.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onTogglePaid()
+                        showUntogglePrompt = false
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Confirm Untag", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showUntogglePrompt = false },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Cancel")
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
+    // Delete Confirmation Dialog Prompt
+    if (showDeletePrompt) {
+        DeleteConfirmationDialog(
+            title = "Delete Auto-Pay Bill?",
+            message = "Are you sure you want to delete '${autoPay.title}'? This action cannot be undone.",
+            onConfirmDelete = onDelete,
+            onDismiss = { showDeletePrompt = false }
+        )
     }
 }
 

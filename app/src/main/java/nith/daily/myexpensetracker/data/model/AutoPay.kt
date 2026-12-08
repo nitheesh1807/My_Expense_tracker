@@ -16,5 +16,6 @@ data class AutoPay(
     val frequency: AutoPayFrequency = AutoPayFrequency.MONTHLY,
     val dueDate: Long,
     val isPaid: Boolean = false,
-    val provider: String
+    val provider: String,
+    val cardId: String? = null
 )

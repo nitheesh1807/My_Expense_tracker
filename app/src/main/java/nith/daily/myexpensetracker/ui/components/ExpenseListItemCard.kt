@@ -26,7 +26,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +41,6 @@ import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ExpenseListItemCard(
@@ -49,6 +51,8 @@ fun ExpenseListItemCard(
 ) {
     val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
+
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     Card(
         modifier = modifier
@@ -173,7 +177,7 @@ fun ExpenseListItemCard(
                         }
 
                         IconButton(
-                            onClick = { onDeleteExpense(expense) },
+                            onClick = { showDeleteConfirmDialog = true },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
@@ -229,5 +233,15 @@ fun ExpenseListItemCard(
                 }
             }
         }
+    }
+
+    // Delete Confirmation Warning Prompt Dialog
+    if (showDeleteConfirmDialog) {
+        DeleteConfirmationDialog(
+            title = "Delete Expense?",
+            message = "Are you sure you want to delete '${expense.title}'? This action cannot be undone.",
+            onConfirmDelete = { onDeleteExpense(expense) },
+            onDismiss = { showDeleteConfirmDialog = false }
+        )
     }
 }

@@ -20,7 +20,7 @@ import nith.daily.myexpensetracker.data.local.entity.UserCardEntity
         DebtEntity::class,
         UserCardEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

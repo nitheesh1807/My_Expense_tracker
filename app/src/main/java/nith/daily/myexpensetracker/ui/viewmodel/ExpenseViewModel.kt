@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nith.daily.myexpensetracker.ExpenseTrackerApplication
+import nith.daily.myexpensetracker.data.model.AppNotification
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.AutoPayFrequency
 import nith.daily.myexpensetracker.data.model.CardType
@@ -18,11 +19,14 @@ import nith.daily.myexpensetracker.data.model.DebtType
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.GroceryItem
+import nith.daily.myexpensetracker.data.model.NotificationType
 import nith.daily.myexpensetracker.data.model.UserCard
 import nith.daily.myexpensetracker.data.repository.ExpenseRepository
+import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
 import nith.daily.myexpensetracker.ui.state.AppTab
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
+import java.util.Calendar
 
 class ExpenseViewModel @JvmOverloads constructor(
     application: Application? = null,
@@ -57,10 +61,12 @@ class ExpenseViewModel @JvmOverloads constructor(
                             userCards = userCards
                         )
                     }
+                    checkAndProcessAutoPays()
                 }.collect {}
             }
         } else {
             loadSeedData()
+            checkAndProcessAutoPays()
         }
     }
 
@@ -240,22 +246,152 @@ class ExpenseViewModel @JvmOverloads constructor(
         _uiState.update { it.copy(selectedCategoryFilter = category) }
     }
 
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun toggleShowAllTransactions() {
+        _uiState.update { it.copy(showAllTransactions = !it.showAllTransactions) }
+    }
+
+    fun dismissNotification(notificationId: String) {
+        _uiState.update { state ->
+            state.copy(notifications = state.notifications.filterNot { it.id == notificationId })
+        }
+    }
+
+    fun clearAllNotifications() {
+        _uiState.update { state ->
+            state.copy(notifications = emptyList())
+        }
+    }
+
+    fun addNotification(notification: AppNotification) {
+        _uiState.update { state ->
+            if (state.notifications.any { it.title == notification.title && it.message == notification.message }) {
+                state
+            } else {
+                state.copy(notifications = listOf(notification) + state.notifications)
+            }
+        }
+    }
+
+    fun checkAndProcessAutoPays() {
+        val currentState = _uiState.value
+        val now = System.currentTimeMillis()
+
+        currentState.autoPays.forEach { autoPay ->
+            if (!autoPay.isPaid && now >= autoPay.dueDate) {
+                val card = currentState.userCards.find { it.id == autoPay.cardId }
+                    ?: currentState.primaryCard
+
+                val cardId = card?.id
+                val availableBalance = if (card != null) currentState.getAvailableBalanceForCard(card) else Double.MAX_VALUE
+                val cardName = card?.cardName ?: "Primary Account"
+
+                if (card != null && availableBalance < autoPay.amount) {
+                    val notif = AppNotification(
+                        title = "Insufficient Balance Alert",
+                        message = "Unable to auto-pay '${autoPay.title}' ($rupeeSymbol${String.format(java.util.Locale.US, "%.2f", autoPay.amount)}). Available balance on $cardName is $rupeeSymbol${String.format(java.util.Locale.US, "%.2f", availableBalance)}.",
+                        type = NotificationType.INSUFFICIENT_BALANCE,
+                        amountNeeded = autoPay.amount,
+                        availableBalance = availableBalance,
+                        autoPayId = autoPay.id,
+                        cardId = cardId
+                    )
+                    addNotification(notif)
+                } else {
+                    val expense = Expense(
+                        title = autoPay.title,
+                        amount = autoPay.amount,
+                        category = autoPay.category,
+                        date = autoPay.dueDate,
+                        note = "Auto-deducted payment (${autoPay.frequency.label}) via ${autoPay.provider}",
+                        cardId = cardId
+                    )
+                    saveExpense(expense)
+
+                    val cal = Calendar.getInstance().apply { timeInMillis = autoPay.dueDate }
+                    when (autoPay.frequency) {
+                        AutoPayFrequency.WEEKLY -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                        AutoPayFrequency.MONTHLY -> cal.add(Calendar.MONTH, 1)
+                        AutoPayFrequency.YEARLY -> cal.add(Calendar.YEAR, 1)
+                    }
+
+                    val updatedAutoPay = autoPay.copy(
+                        isPaid = true,
+                        dueDate = cal.timeInMillis
+                    )
+                    saveAutoPay(updatedAutoPay)
+
+                    val notif = AppNotification(
+                        title = "Auto-Pay Successful",
+                        message = "Successfully deducted $rupeeSymbol${String.format(java.util.Locale.US, "%.2f", autoPay.amount)} for '${autoPay.title}' from $cardName.",
+                        type = NotificationType.AUTO_PAY_SUCCESS,
+                        autoPayId = autoPay.id,
+                        cardId = cardId
+                    )
+                    addNotification(notif)
+                }
+            }
+        }
+    }
+
     fun toggleAutoPayPaid(autoPayId: String) {
-        val repo = repository
-        if (repo != null) {
-            val autoPay = _uiState.value.autoPays.find { it.id == autoPayId }
-            if (autoPay != null) {
-                viewModelScope.launch {
-                    repo.saveAutoPay(autoPay.copy(isPaid = !autoPay.isPaid))
-                }
+        val currentState = _uiState.value
+        val autoPay = currentState.autoPays.find { it.id == autoPayId } ?: return
+
+        if (!autoPay.isPaid) {
+            val card = currentState.userCards.find { it.id == autoPay.cardId } ?: currentState.primaryCard
+            val availableBalance = if (card != null) currentState.getAvailableBalanceForCard(card) else Double.MAX_VALUE
+            val cardName = card?.cardName ?: "Primary Account"
+
+            if (card != null && availableBalance < autoPay.amount) {
+                val notif = AppNotification(
+                    title = "Insufficient Balance Alert",
+                    message = "Cannot mark '${autoPay.title}' as paid. Required $rupeeSymbol${String.format(java.util.Locale.US, "%.2f", autoPay.amount)}, available balance on $cardName is $rupeeSymbol${String.format(java.util.Locale.US, "%.2f", availableBalance)}.",
+                    type = NotificationType.INSUFFICIENT_BALANCE,
+                    amountNeeded = autoPay.amount,
+                    availableBalance = availableBalance,
+                    autoPayId = autoPay.id,
+                    cardId = card.id
+                )
+                addNotification(notif)
+                return
             }
+
+            val expense = Expense(
+                title = autoPay.title,
+                amount = autoPay.amount,
+                category = autoPay.category,
+                date = System.currentTimeMillis(),
+                note = "Manual auto-pay deduction (${autoPay.frequency.label}) via ${autoPay.provider}",
+                cardId = card?.id
+            )
+            saveExpense(expense)
+
+            val cal = Calendar.getInstance().apply { timeInMillis = autoPay.dueDate }
+            when (autoPay.frequency) {
+                AutoPayFrequency.WEEKLY -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                AutoPayFrequency.MONTHLY -> cal.add(Calendar.MONTH, 1)
+                AutoPayFrequency.YEARLY -> cal.add(Calendar.YEAR, 1)
+            }
+
+            val updatedAutoPay = autoPay.copy(
+                isPaid = true,
+                dueDate = cal.timeInMillis
+            )
+            saveAutoPay(updatedAutoPay)
+
+            val notif = AppNotification(
+                title = "Auto-Pay Processed",
+                message = "Deducted $rupeeSymbol${String.format("%.2f", autoPay.amount)} for '${autoPay.title}' from $cardName.",
+                type = NotificationType.AUTO_PAY_SUCCESS,
+                autoPayId = autoPay.id
+            )
+            addNotification(notif)
         } else {
-            _uiState.update { state ->
-                val updated = state.autoPays.map {
-                    if (it.id == autoPayId) it.copy(isPaid = !it.isPaid) else it
-                }
-                state.copy(autoPays = updated)
-            }
+            saveAutoPay(autoPay.copy(isPaid = false))
         }
     }
 

@@ -92,6 +92,7 @@ fun AddEditExpenseBottomSheet(
     var groceryItems by remember { mutableStateOf<List<GroceryItem>>(emptyList()) }
     var showGroceryBuilder by remember { mutableStateOf(false) }
     var isError by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(expenseToEdit, userCards) {
         if (expenseToEdit != null) {
@@ -161,10 +162,7 @@ fun AddEditExpenseBottomSheet(
 
                 if (expenseToEdit != null) {
                     IconButton(
-                        onClick = {
-                            onDeleteExpense(expenseToEdit.id)
-                            onDismiss()
-                        }
+                        onClick = { showDeleteConfirmDialog = true }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -564,6 +562,19 @@ fun AddEditExpenseBottomSheet(
                 }
             },
             onDismiss = { showGroceryBuilder = false }
+        )
+    }
+
+    // Delete Confirmation Prompt
+    if (showDeleteConfirmDialog && expenseToEdit != null) {
+        DeleteConfirmationDialog(
+            title = "Delete Expense?",
+            message = "Are you sure you want to delete '${expenseToEdit.title}'? This action cannot be undone.",
+            onConfirmDelete = {
+                onDeleteExpense(expenseToEdit.id)
+                onDismiss()
+            },
+            onDismiss = { showDeleteConfirmDialog = false }
         )
     }
 }

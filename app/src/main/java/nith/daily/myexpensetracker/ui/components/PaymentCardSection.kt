@@ -33,7 +33,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -200,6 +203,7 @@ fun SingleCardItem(
 ) {
     val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
     val gradientColors = CardGradients.getOrElse(card.cardColorIndex) { CardGradients[0] }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
@@ -219,7 +223,7 @@ fun SingleCardItem(
                 modifier = Modifier.fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Header: Card Type Badge + Title (with weight and ellipsis) & Actions
+                // Header: Card Type Badge + Title (with weight and marquee) & Actions
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -274,7 +278,7 @@ fun SingleCardItem(
                         }
                         if (canDelete) {
                             IconButton(
-                                onClick = onDeleteCard,
+                                onClick = { showDeleteConfirmDialog = true },
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
@@ -347,5 +351,15 @@ fun SingleCardItem(
                 }
             }
         }
+    }
+
+    // Delete Confirmation Prompt Dialog
+    if (showDeleteConfirmDialog) {
+        DeleteConfirmationDialog(
+            title = "Delete Payment Card?",
+            message = "Are you sure you want to delete '${card.cardName}'? This action cannot be undone.",
+            onConfirmDelete = onDeleteCard,
+            onDismiss = { showDeleteConfirmDialog = false }
+        )
     }
 }

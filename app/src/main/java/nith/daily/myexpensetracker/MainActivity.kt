@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -59,6 +61,7 @@ import nith.daily.myexpensetracker.ui.components.BackupRestoreDialog
 import nith.daily.myexpensetracker.ui.components.DashboardTopSection
 import nith.daily.myexpensetracker.ui.components.DebtTrackerScreen
 import nith.daily.myexpensetracker.ui.components.ExpenseListItemCard
+import nith.daily.myexpensetracker.ui.components.TransactionSearchBar
 import nith.daily.myexpensetracker.ui.state.AppTab
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createNotificationChannel()
         enableEdgeToEdge()
         setContent {
             MyExpenseTrackerTheme {
@@ -80,6 +84,8 @@ class MainActivity : ComponentActivity() {
                     onSelectTab = viewModel::selectTab,
                     onSelectPeriod = viewModel::setPeriodFilter,
                     onSelectCategory = viewModel::setCategoryFilter,
+                    onSearchQueryChange = viewModel::setSearchQuery,
+                    onToggleShowAllTransactions = viewModel::toggleShowAllTransactions,
                     onToggleAutoPay = viewModel::toggleAutoPayPaid,
                     onToggleDebt = viewModel::toggleDebtSettled,
                     onOpenAddExpense = viewModel::openAddExpenseSheet,
@@ -104,9 +110,25 @@ class MainActivity : ComponentActivity() {
                     onDeleteCard = viewModel::deleteUserCard,
                     onOpenBackupRestore = viewModel::openBackupRestoreDialog,
                     onCloseBackupRestore = viewModel::closeBackupRestoreDialog,
-                    onRestoreData = viewModel::restoreBackupData
+                    onRestoreData = viewModel::restoreBackupData,
+                    onDismissNotification = viewModel::dismissNotification,
+                    onClearAllNotifications = viewModel::clearAllNotifications
                 )
             }
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val name = "Auto-Pay & Financial Alerts"
+            val descriptionText = "Notifications for auto-pay deductions and insufficient balance alerts"
+            val importance = android.app.NotificationManager.IMPORTANCE_HIGH
+            val channel = android.app.NotificationChannel("auto_pay_alerts", name, importance).apply {
+                description = descriptionText
+            }
+            val notificationManager: android.app.NotificationManager =
+                getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            notificationManager.createNotificationChannel(channel)
         }
     }
 }
@@ -118,13 +140,15 @@ fun ExpenseTrackerApp(
     onSelectTab: (AppTab) -> Unit,
     onSelectPeriod: (FilterPeriod) -> Unit,
     onSelectCategory: (ExpenseCategory?) -> Unit,
-    onToggleAutoPay: (String) -> Unit,
-    onToggleDebt: (String) -> Unit,
-    onOpenAddExpense: () -> Unit,
-    onOpenEditExpense: (Expense) -> Unit,
-    onCloseExpenseSheet: () -> Unit,
-    onSaveExpense: (Expense) -> Unit,
-    onDeleteExpense: (String) -> Unit,
+    onSearchQueryChange: (String) -> Unit = {},
+    onToggleShowAllTransactions: () -> Unit = {},
+    onToggleAutoPay: (String) -> Unit = {},
+    onToggleDebt: (String) -> Unit = {},
+    onOpenAddExpense: () -> Unit = {},
+    onOpenEditExpense: (Expense) -> Unit = {},
+    onCloseExpenseSheet: () -> Unit = {},
+    onSaveExpense: (Expense) -> Unit = {},
+    onDeleteExpense: (String) -> Unit = {},
     onOpenAddAutoPay: () -> Unit = {},
     onOpenEditAutoPay: (AutoPay) -> Unit = {},
     onCloseAddAutoPay: () -> Unit = {},
@@ -142,7 +166,9 @@ fun ExpenseTrackerApp(
     onDeleteCard: (String) -> Unit = {},
     onOpenBackupRestore: () -> Unit = {},
     onCloseBackupRestore: () -> Unit = {},
-    onRestoreData: (List<UserCard>, List<Expense>, List<AutoPay>, List<DebtItem>) -> Unit = { _, _, _, _ -> }
+    onRestoreData: (List<UserCard>, List<Expense>, List<AutoPay>, List<DebtItem>) -> Unit = { _, _, _, _ -> },
+    onDismissNotification: (String) -> Unit = {},
+    onClearAllNotifications: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -284,24 +310,64 @@ fun ExpenseTrackerApp(
                                 onSelectCategory = onSelectCategory,
                                 onAddCard = onOpenAddCard,
                                 onEditCard = onOpenEditCard,
-                                onDeleteCard = onDeleteCard
+                                onDeleteCard = onDeleteCard,
+                                onDismissNotification = onDismissNotification,
+                                onClearAllNotifications = onClearAllNotifications
                             )
                         }
 
+                        // Search Bar
                         item {
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text(
-                                text = stringResource(R.string.recent_transactions_text),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TransactionSearchBar(
+                                searchQuery = uiState.searchQuery,
+                                onSearchQueryChange = onSearchQueryChange
                             )
+                        }
+
+                        // Recent Transactions Header Row
+                        item {
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.recent_transactions_text),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (uiState.searchQuery.isNotBlank()) {
+                                            "Showing ${uiState.recentTransactions.size} matches"
+                                        } else {
+                                            "Showing ${uiState.recentTransactions.size} of ${uiState.filteredExpenses.size}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                if (uiState.filteredExpenses.size > 5 && uiState.searchQuery.isBlank()) {
+                                    TextButton(onClick = onToggleShowAllTransactions) {
+                                        Text(
+                                            text = if (uiState.showAllTransactions) "Show Less" else "See All (${uiState.filteredExpenses.size})",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
 
                             Spacer(modifier = Modifier.height(4.dp))
                         }
 
-                        if (uiState.filteredExpenses.isEmpty()) {
+                        if (uiState.recentTransactions.isEmpty()) {
                             item {
                                 Box(
                                     modifier = Modifier
@@ -310,14 +376,18 @@ fun ExpenseTrackerApp(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "No expenses logged for selected filter",
+                                        text = if (uiState.searchQuery.isNotBlank()) {
+                                            "No transactions found matching '${uiState.searchQuery}'"
+                                        } else {
+                                            "No expenses logged for selected filter"
+                                        },
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyLarge
                                     )
                                 }
                             }
                         } else {
-                            items(uiState.filteredExpenses, key = { it.id }) { expense ->
+                            items(uiState.recentTransactions, key = { it.id }) { expense ->
                                 ExpenseListItemCard(
                                     expense = expense,
                                     onEditExpense = onOpenEditExpense,
@@ -331,6 +401,7 @@ fun ExpenseTrackerApp(
                         }
                     }
                 }
+
                 AppTab.AUTO_PAY -> AutoPayScreen(
                     uiState = uiState,
                     onToggleAutoPay = onToggleAutoPay,
@@ -338,6 +409,7 @@ fun ExpenseTrackerApp(
                     onOpenEditAutoPay = onOpenEditAutoPay,
                     onDeleteAutoPay = onDeleteAutoPay
                 )
+
                 AppTab.DEBTS -> DebtTrackerScreen(
                     uiState = uiState,
                     onToggleDebt = onToggleDebt,
@@ -345,6 +417,7 @@ fun ExpenseTrackerApp(
                     onOpenEditDebt = onOpenEditDebt,
                     onDeleteDebt = onDeleteDebt
                 )
+
                 AppTab.ANALYTICS -> AnalyticsScreen(
                     uiState = uiState,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -367,6 +440,7 @@ fun ExpenseTrackerApp(
         if (uiState.showAddAutoPayDialog) {
             AddAutoPayDialog(
                 autoPayToEdit = uiState.autoPayToEdit,
+                userCards = uiState.userCards,
                 onSaveAutoPay = onSaveAutoPay,
                 onDeleteAutoPay = onDeleteAutoPay,
                 onDismiss = onCloseAddAutoPay
