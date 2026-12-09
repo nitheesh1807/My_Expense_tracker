@@ -53,6 +53,7 @@ fun ExpenseListItemCard(
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion) }
 
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var isExpandedInfo by remember { mutableStateOf(false) }
 
     Card(
         modifier = modifier
@@ -101,8 +102,9 @@ fun ExpenseListItemCard(
                             text = expense.title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = if (isExpandedInfo) Int.MAX_VALUE else 1,
+                            overflow = if (isExpandedInfo) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
 
                         if (expense.isGrocery) {
@@ -144,8 +146,8 @@ fun ExpenseListItemCard(
                             text = expense.note,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = if (isExpandedInfo) Int.MAX_VALUE else 1,
+                            overflow = if (isExpandedInfo) TextOverflow.Clip else TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -195,6 +197,7 @@ fun ExpenseListItemCard(
             if (expense.isGrocery && expense.groceryItems.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
+                    onClick = { isExpandedInfo = !isExpandedInfo },
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxWidth()
@@ -202,31 +205,60 @@ fun ExpenseListItemCard(
                     Column(
                         modifier = Modifier.padding(10.dp)
                     ) {
-                        Text(
-                            text = "Itemized Groceries (${expense.groceryItems.size} items):",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Itemized Groceries (${expense.groceryItems.size} items):",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (isExpandedInfo) "Tap to collapse" else "Tap for full info",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         expense.groceryItems.forEach { gItem ->
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 1.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(vertical = 2.dp)
                             ) {
-                                Text(
-                                    text = "• ${gItem.name} (${gItem.quantity.toInt()}x)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = currencyFormat.format(gItem.totalAmount),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "• ${gItem.name} (${gItem.quantity.toInt()}x)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = if (isExpandedInfo) Int.MAX_VALUE else 1,
+                                        overflow = if (isExpandedInfo) TextOverflow.Clip else TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = currencyFormat.format(gItem.totalAmount),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (isExpandedInfo) {
+                                    Text(
+                                        text = "   Unit price: ${currencyFormat.format(gItem.unitPrice)} | GST (${gItem.gstPercent.toInt()}%): ${currencyFormat.format(gItem.gstAmount)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        modifier = Modifier.padding(start = 12.dp)
+                                    )
+                                }
                             }
                         }
                     }

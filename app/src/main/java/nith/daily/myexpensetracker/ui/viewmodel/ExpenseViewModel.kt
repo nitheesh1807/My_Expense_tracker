@@ -42,9 +42,9 @@ class ExpenseViewModel @JvmOverloads constructor(
     init {
         val repo = repository
         if (repo != null) {
-            viewModelScope.launch {
+            /*viewModelScope.launch {
                 repo.checkAndSeedDatabase()
-            }
+            }*/
 
             viewModelScope.launch {
                 combine(
@@ -65,7 +65,7 @@ class ExpenseViewModel @JvmOverloads constructor(
                 }.collect {}
             }
         } else {
-            loadSeedData()
+//            loadSeedData()
             checkAndProcessAutoPays()
         }
     }
