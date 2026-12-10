@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,6 +91,7 @@ fun AddEditExpenseBottomSheet(
     var selectedDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var note by remember { mutableStateOf("") }
     var isGrocery by remember { mutableStateOf(false) }
+    var isRefund by remember { mutableStateOf(false) }
     var groceryItems by remember { mutableStateOf<List<GroceryItem>>(emptyList()) }
     var showGroceryBuilder by remember { mutableStateOf(false) }
     var isError by remember { mutableStateOf(false) }
@@ -103,6 +106,7 @@ fun AddEditExpenseBottomSheet(
             selectedDate = expenseToEdit.date
             note = expenseToEdit.note
             isGrocery = expenseToEdit.isGrocery
+            isRefund = expenseToEdit.isRefund
             groceryItems = expenseToEdit.groceryItems
         } else {
             title = ""
@@ -112,6 +116,7 @@ fun AddEditExpenseBottomSheet(
             selectedDate = System.currentTimeMillis()
             note = ""
             isGrocery = false
+            isRefund = false
             groceryItems = emptyList()
         }
         isError = false
@@ -255,7 +260,7 @@ fun AddEditExpenseBottomSheet(
                 }
             }
 
-            // Category Selector (Grid/FlowRow)
+            // Category Selector (Scrollable Row)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Category",
@@ -264,12 +269,11 @@ fun AddEditExpenseBottomSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                FlowRow(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    ExpenseCategory.entries.forEach { category ->
+                    items(ExpenseCategory.entries, key = { it.name }) { category ->
                         val isSelected = selectedCategory == category
                         Surface(
                             onClick = {
@@ -280,13 +284,12 @@ fun AddEditExpenseBottomSheet(
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = if (isSelected) category.color else category.color.copy(alpha = 0.12f),
-                            contentColor = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier
-                                .border(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) category.color else MaterialTheme.colorScheme.outlineVariant,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
+                            contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) category.color else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            )
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -478,6 +481,39 @@ fun AddEditExpenseBottomSheet(
                 }
             }
 
+            // Refund / Cashback Switch
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Is Refund / Cashback?",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Refunds add money back to account balance instead of deducting",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Switch(
+                        checked = isRefund,
+                        onCheckedChange = { isRefund = it }
+                    )
+                }
+            }
+
             if (isError) {
                 Text(
                     text = "Please enter a valid title and positive amount",
@@ -517,7 +553,8 @@ fun AddEditExpenseBottomSheet(
                                 note = note.trim(),
                                 isGrocery = isGrocery || selectedCategory == ExpenseCategory.GROCERIES || groceryItems.isNotEmpty(),
                                 groceryItems = groceryItems,
-                                cardId = selectedCardId
+                                cardId = selectedCardId,
+                                isRefund = isRefund
                             )
                             onSaveExpense(savedExpense)
                             onDismiss()

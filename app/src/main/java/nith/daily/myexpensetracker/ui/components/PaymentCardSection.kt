@@ -3,6 +3,7 @@ package nith.daily.myexpensetracker.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -44,8 +47,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import nith.daily.myexpensetracker.data.model.CardType
 import nith.daily.myexpensetracker.data.model.UserCard
 import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import nith.daily.myexpensetracker.ui.state.ExpenseUiState
@@ -69,29 +74,65 @@ fun PaymentCardSection(
 ) {
     val currencyFormat = remember { NumberFormat.getCurrencyInstance(currencyCodeRegion) }
     val cards = uiState.userCards
-
+    var amountVisible by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Top Header: Total Combined Available Balance across all cards + Add Card Button
+        // Top Header: Liquid Balance (Cash & Debit) + Segregation & Add Card Button
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Total Available Balance",
+                    text = "Liquid Balance (Cash & Debit In Hand)",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = currencyFormat.format(uiState.totalAvailableAcrossAllCards),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                val finalAmount = currencyFormat.format(uiState.liquidAvailableBalance)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (amountVisible) finalAmount else "*".repeat(finalAmount.length),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = if (amountVisible)
+                            Icons.Default.VisibilityOff
+                        else
+                            Icons.Default.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                amountVisible = !amountVisible
+                            }
+                            .width(20.dp)
+                            .height(20.dp).padding(bottom = if(!amountVisible) 7.dp else 0.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Segregation: Debit & Cash vs Credit Card part
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "💵 In Hand: ${currencyFormat.format(uiState.liquidAvailableBalance)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
+                    )
+                    Text(
+                        text = "💳 Credit Avail: ${currencyFormat.format(uiState.creditAvailableBalance)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
+                    )
+                }
             }
 
             Surface(
@@ -291,7 +332,7 @@ fun SingleCardItem(
                         }
                     }
                 }
-
+                var amountVisible by remember { mutableStateOf(false) }
                 // Center: Available Amount Readout
                 Column {
                     Text(
@@ -301,12 +342,30 @@ fun SingleCardItem(
                         color = Color.White.copy(alpha = 0.75f),
                         letterSpacing = 1.sp
                     )
-                    Text(
-                        text = currencyFormat.format(availableBalance),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val availableAmount  = currencyFormat.format(availableBalance)
+                        Text(
+                            text =  if (amountVisible) availableAmount else "*".repeat(availableAmount.length),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = if (amountVisible)
+                                Icons.Default.VisibilityOff
+                            else
+                                Icons.Default.Visibility,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    amountVisible = !amountVisible
+                                }
+                                .width(20.dp)
+                                .height(20.dp).padding(bottom = if(!amountVisible) 7.dp else 0.dp),
+                            tint = Color.White
+                        )
+                    }
                 }
 
                 // Bottom: Progress & Card Details

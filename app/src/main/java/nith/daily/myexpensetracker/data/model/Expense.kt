@@ -11,5 +11,6 @@ data class Expense(
     val note: String = "",
     val isGrocery: Boolean = false,
     val groceryItems: List<GroceryItem> = emptyList(),
-    val cardId: String? = null
+    val cardId: String? = null,
+    val isRefund: Boolean = false
 )

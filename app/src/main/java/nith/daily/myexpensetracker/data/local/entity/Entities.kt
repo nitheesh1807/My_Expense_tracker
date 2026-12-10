@@ -24,7 +24,8 @@ data class ExpenseEntity(
     val note: String,
     val isGrocery: Boolean,
     val groceryItemsJson: String,
-    val cardId: String? = null
+    val cardId: String? = null,
+    val isRefund: Boolean = false
 )
 
 @Entity(tableName = "autopays")
@@ -101,7 +102,8 @@ fun ExpenseEntity.toDomain(): Expense {
         note = note,
         isGrocery = isGrocery,
         groceryItems = items,
-        cardId = cardId
+        cardId = cardId,
+        isRefund = isRefund
     )
 }
 
@@ -127,7 +129,8 @@ fun Expense.toEntity(): ExpenseEntity {
         note = note,
         isGrocery = isGrocery,
         groceryItemsJson = jsonArray.toString(),
-        cardId = cardId
+        cardId = cardId,
+        isRefund = isRefund
     )
 }
 

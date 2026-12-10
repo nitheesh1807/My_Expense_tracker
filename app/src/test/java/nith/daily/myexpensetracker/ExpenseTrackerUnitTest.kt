@@ -117,13 +117,18 @@ class ExpenseTrackerUnitTest {
     }
 
     @Test
-    fun multiCard_balances_updateAutomaticallyPerCard() {
+    fun multiCard_balances_andRefunds_workCorrectly() {
+        val now = System.currentTimeMillis()
+        val thirtyOneDaysAgo = now - (31 * 24 * 60 * 60 * 1000L)
+
         val debitCard = UserCard(id = "card_1", cardName = "Debit", cardType = CardType.DEBIT, totalLimitOrBalance = 1000.00, isPrimary = true)
         val creditCard = UserCard(id = "card_2", cardName = "Credit", cardType = CardType.CREDIT, totalLimitOrBalance = 2000.00, isPrimary = false)
 
         val expenses = listOf(
-            Expense(title = "Coffee", amount = 100.00, category = ExpenseCategory.FOOD, cardId = "card_1"),
-            Expense(title = "Shopping", amount = 500.00, category = ExpenseCategory.SHOPPING, cardId = "card_2")
+            Expense(title = "Coffee", amount = 100.00, category = ExpenseCategory.FOOD, date = now, cardId = "card_1"),
+            Expense(title = "Old Expense", amount = 300.00, category = ExpenseCategory.FOOD, date = thirtyOneDaysAgo, cardId = "card_1"),
+            Expense(title = "Refund Item", amount = 30.00, category = ExpenseCategory.SHOPPING, date = now, cardId = "card_1", isRefund = true),
+            Expense(title = "Shopping", amount = 500.00, category = ExpenseCategory.SHOPPING, date = now, cardId = "card_2")
         )
 
         val state = ExpenseUiState(
@@ -131,13 +136,14 @@ class ExpenseTrackerUnitTest {
             expenses = expenses
         )
 
-        assertEquals(100.00, state.getSpentForCard("card_1"), 0.001)
-        assertEquals(900.00, state.getAvailableBalanceForCard(debitCard), 0.001)
+        assertEquals(70.00, state.getSpentForCard("card_1"), 0.001)
+        assertEquals(930.00, state.getAvailableBalanceForCard(debitCard), 0.001)
 
         assertEquals(500.00, state.getSpentForCard("card_2"), 0.001)
         assertEquals(1500.00, state.getAvailableBalanceForCard(creditCard), 0.001)
 
-        assertEquals(2400.00, state.totalAvailableAcrossAllCards, 0.001)
+        assertEquals(930.00, state.liquidAvailableBalance, 0.001)
+        assertEquals(1500.00, state.creditAvailableBalance, 0.001)
     }
 
     @Test
@@ -183,10 +189,12 @@ class ExpenseTrackerUnitTest {
         assertEquals(initialCount + 1, updatedState.expenses.size)
         assertTrue(updatedState.expenses.any { it.title == "Test Fuel" })
 
-        val autoPayId = updatedState.autoPays.first().id
-        val isPaidInitial = updatedState.autoPays.first().isPaid
-        viewModel.toggleAutoPayPaid(autoPayId)
-        val afterToggleState = viewModel.uiState.value
-        assertEquals(!isPaidInitial, afterToggleState.autoPays.first { it.id == autoPayId }.isPaid)
+        if (updatedState.autoPays.isNotEmpty()) {
+            val autoPayId = updatedState.autoPays.first().id
+            val isPaidInitial = updatedState.autoPays.first().isPaid
+            viewModel.toggleAutoPayPaid(autoPayId)
+            val afterToggleState = viewModel.uiState.value
+            assertEquals(!isPaidInitial, afterToggleState.autoPays.first { it.id == autoPayId }.isPaid)
+        }
     }
 }

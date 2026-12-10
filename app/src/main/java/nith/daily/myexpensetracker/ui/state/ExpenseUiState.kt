@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import nith.daily.myexpensetracker.data.model.AppNotification
 import nith.daily.myexpensetracker.data.model.AutoPay
 import nith.daily.myexpensetracker.data.model.AutoPayFrequency
+import nith.daily.myexpensetracker.data.model.CardType
 import nith.daily.myexpensetracker.data.model.DebtItem
 import nith.daily.myexpensetracker.data.model.DebtType
 import nith.daily.myexpensetracker.data.model.Expense
@@ -57,13 +58,15 @@ data class ExpenseUiState(
         get() = userCards.find { it.isPrimary } ?: userCards.firstOrNull()
 
     fun getSpentForCard(cardId: String): Double {
+        val now = System.currentTimeMillis()
+        val thirtyDaysMs = 30 * 24 * 60 * 60 * 1000L
         val isPrimary = primaryCard?.id == cardId
         val cardExpenses = expenses.filter {
-            it.cardId == cardId || (isPrimary && it.cardId == null)
-        }.sumOf { it.amount }
+            ((now - it.date) <= thirtyDaysMs) && (it.cardId == cardId || (isPrimary && it.cardId == null))
+        }.sumOf { if (it.isRefund) -it.amount else it.amount }
 
         val paidAutoPays = autoPays.filter {
-            it.isPaid && (it.cardId == cardId || (isPrimary && it.cardId == null))
+            it.isPaid && ((now - it.dueDate) <= thirtyDaysMs) && (it.cardId == cardId || (isPrimary && it.cardId == null))
         }.sumOf { it.amount }
 
         return cardExpenses + paidAutoPays
@@ -78,8 +81,16 @@ data class ExpenseUiState(
         return (getSpentForCard(card.id) / card.totalLimitOrBalance).coerceIn(0.0, 1.0).toFloat()
     }
 
+    val liquidAvailableBalance: Double
+        get() = userCards.filter { it.cardType == CardType.DEBIT || it.cardType == CardType.CASH }
+            .sumOf { getAvailableBalanceForCard(it) }
+
+    val creditAvailableBalance: Double
+        get() = userCards.filter { it.cardType == CardType.CREDIT }
+            .sumOf { getAvailableBalanceForCard(it) }
+
     val totalAvailableAcrossAllCards: Double
-        get() = userCards.sumOf { getAvailableBalanceForCard(it) }
+        get() = liquidAvailableBalance
 
     val totalCardSpent: Double
         get() = userCards.sumOf { getSpentForCard(it.id) }
@@ -88,28 +99,28 @@ data class ExpenseUiState(
         get() {
             val now = System.currentTimeMillis()
             val oneDayMs = 24 * 60 * 60 * 1000L
-            return expenses.filter { (now - it.date) <= oneDayMs }.sumOf { it.amount }
+            return expenses.filter { (now - it.date) <= oneDayMs }.sumOf { if (it.isRefund) -it.amount else it.amount }
         }
 
     val weeklySpent: Double
         get() {
             val now = System.currentTimeMillis()
             val sevenDaysMs = 7 * 24 * 60 * 60 * 1000L
-            return expenses.filter { (now - it.date) <= sevenDaysMs }.sumOf { it.amount }
+            return expenses.filter { (now - it.date) <= sevenDaysMs }.sumOf { if (it.isRefund) -it.amount else it.amount }
         }
 
     val monthlySpent: Double
         get() {
             val now = System.currentTimeMillis()
             val thirtyDaysMs = 30 * 24 * 60 * 60 * 1000L
-            return expenses.filter { (now - it.date) <= thirtyDaysMs }.sumOf { it.amount }
+            return expenses.filter { (now - it.date) <= thirtyDaysMs }.sumOf { if (it.isRefund) -it.amount else it.amount }
         }
 
     val totalExpenseAmount: Double
         get() = when (selectedPeriod) {
             FilterPeriod.WEEKLY -> weeklySpent
             FilterPeriod.MONTHLY -> monthlySpent
-            FilterPeriod.ALL -> expenses.sumOf { it.amount }
+            FilterPeriod.ALL -> expenses.sumOf { if (it.isRefund) -it.amount else it.amount }
         }
 
     val averageDailyExpense: Double
@@ -122,7 +133,7 @@ data class ExpenseUiState(
                     val daysDiff = ((System.currentTimeMillis() - minDate) / (1000.0 * 60 * 60 * 24)).coerceAtLeast(1.0)
                     daysDiff
                 }
-                expenses.sumOf { it.amount } / totalDays
+                expenses.sumOf { if (it.isRefund) -it.amount else it.amount } / totalDays
             }
         }
 
@@ -131,7 +142,7 @@ data class ExpenseUiState(
             val currentExpenses = filteredExpenses
             if (currentExpenses.isEmpty()) return null
             val categoryMap = currentExpenses.groupBy { it.category }
-                .mapValues { entry -> entry.value.sumOf { it.amount } }
+                .mapValues { entry -> entry.value.sumOf { if (it.isRefund) -it.amount else it.amount } }
             val maxEntry = categoryMap.maxByOrNull { it.value } ?: return null
             return Pair(maxEntry.key, maxEntry.value)
         }
