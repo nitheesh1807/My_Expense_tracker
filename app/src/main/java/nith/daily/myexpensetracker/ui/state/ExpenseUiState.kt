@@ -61,15 +61,20 @@ data class ExpenseUiState(
         val now = System.currentTimeMillis()
         val thirtyDaysMs = 30 * 24 * 60 * 60 * 1000L
         val isPrimary = primaryCard?.id == cardId
-        val cardExpenses = expenses.filter {
-            ((now - it.date) <= thirtyDaysMs) && (it.cardId == cardId || (isPrimary && it.cardId == null))
-        }.sumOf { if (it.isRefund) -it.amount else it.amount }
+        
+        val gross = expenses.filter {
+            ((now - it.date) <= thirtyDaysMs) && (it.cardId == cardId || (isPrimary && it.cardId == null)) && !it.isIncome && !it.isRefund
+        }.sumOf { it.amount }
+
+        val refundsAndIncomes = expenses.filter {
+            ((now - it.date) <= thirtyDaysMs) && (it.cardId == cardId || (isPrimary && it.cardId == null)) && (it.isIncome || it.isRefund)
+        }.sumOf { it.amount }
 
         val paidAutoPays = autoPays.filter {
             it.isPaid && ((now - it.dueDate) <= thirtyDaysMs) && (it.cardId == cardId || (isPrimary && it.cardId == null))
         }.sumOf { it.amount }
 
-        return cardExpenses + paidAutoPays
+        return gross + paidAutoPays - refundsAndIncomes
     }
 
     fun getAvailableBalanceForCard(card: UserCard): Double {
@@ -99,29 +104,55 @@ data class ExpenseUiState(
         get() {
             val now = System.currentTimeMillis()
             val oneDayMs = 24 * 60 * 60 * 1000L
-            return expenses.filter { (now - it.date) <= oneDayMs }.sumOf { if (it.isRefund) -it.amount else it.amount }
+            val periodExps = expenses.filter { !it.isIncome && (now - it.date) <= oneDayMs }
+            val gross = periodExps.filter { !it.isRefund }.sumOf { it.amount }
+            val refunds = periodExps.filter { it.isRefund }.sumOf { it.amount }
+            return (gross - refunds).coerceAtLeast(0.0)
         }
 
     val weeklySpent: Double
         get() {
             val now = System.currentTimeMillis()
             val sevenDaysMs = 7 * 24 * 60 * 60 * 1000L
-            return expenses.filter { (now - it.date) <= sevenDaysMs }.sumOf { if (it.isRefund) -it.amount else it.amount }
+            val periodExps = expenses.filter { !it.isIncome && (now - it.date) <= sevenDaysMs }
+            val gross = periodExps.filter { !it.isRefund }.sumOf { it.amount }
+            val refunds = periodExps.filter { it.isRefund }.sumOf { it.amount }
+            return (gross - refunds).coerceAtLeast(0.0)
         }
 
     val monthlySpent: Double
         get() {
             val now = System.currentTimeMillis()
             val thirtyDaysMs = 30 * 24 * 60 * 60 * 1000L
-            return expenses.filter { (now - it.date) <= thirtyDaysMs }.sumOf { if (it.isRefund) -it.amount else it.amount }
+            val periodExps = expenses.filter { !it.isIncome && (now - it.date) <= thirtyDaysMs }
+            val gross = periodExps.filter { !it.isRefund }.sumOf { it.amount }
+            val refunds = periodExps.filter { it.isRefund }.sumOf { it.amount }
+            return (gross - refunds).coerceAtLeast(0.0)
         }
 
     val totalExpenseAmount: Double
         get() = when (selectedPeriod) {
             FilterPeriod.WEEKLY -> weeklySpent
             FilterPeriod.MONTHLY -> monthlySpent
-            FilterPeriod.ALL -> expenses.sumOf { if (it.isRefund) -it.amount else it.amount }
+            FilterPeriod.ALL -> {
+                val gross = expenses.filter { !it.isIncome && !it.isRefund }.sumOf { it.amount }
+                val refunds = expenses.filter { !it.isIncome && it.isRefund }.sumOf { it.amount }
+                (gross - refunds).coerceAtLeast(0.0)
+            }
         }
+
+    val totalIncomeAmount: Double
+        get() {
+            val now = System.currentTimeMillis()
+            return when (selectedPeriod) {
+                FilterPeriod.WEEKLY -> expenses.filter { it.isIncome && (now - it.date) <= (7 * 24 * 60 * 60 * 1000L) }.sumOf { it.amount }
+                FilterPeriod.MONTHLY -> expenses.filter { it.isIncome && (now - it.date) <= (30 * 24 * 60 * 60 * 1000L) }.sumOf { it.amount }
+                FilterPeriod.ALL -> expenses.filter { it.isIncome }.sumOf { it.amount }
+            }
+        }
+
+    val netSavings: Double
+        get() = totalIncomeAmount - totalExpenseAmount
 
     val averageDailyExpense: Double
         get() = when (selectedPeriod) {
@@ -197,7 +228,7 @@ data class ExpenseUiState(
     val totalPendingDues: Double
         get() = totalPendingAutoPayAmount + totalBorrowedAmount
 
-    val filteredExpenses: List<Expense>
+    val filteredTransactions: List<Expense>
         get() {
             val now = System.currentTimeMillis()
             val dateFormat = SimpleDateFormat("MMM dd, yyyy", currencyCodeRegion)
@@ -221,11 +252,14 @@ data class ExpenseUiState(
             }
         }
 
+    val filteredExpenses: List<Expense>
+        get() = filteredTransactions.filter { !it.isIncome }
+
     val recentTransactions: List<Expense>
         get() {
             if (searchQuery.isNotBlank() || showAllTransactions) {
-                return filteredExpenses
+                return filteredTransactions
             }
-            return filteredExpenses.take(5)
+            return filteredTransactions.take(5)
         }
 }

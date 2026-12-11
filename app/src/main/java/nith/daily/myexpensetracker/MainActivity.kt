@@ -67,6 +67,8 @@ import nith.daily.myexpensetracker.ui.state.ExpenseUiState
 import nith.daily.myexpensetracker.ui.state.FilterPeriod
 import nith.daily.myexpensetracker.ui.theme.MyExpenseTrackerTheme
 import nith.daily.myexpensetracker.ui.viewmodel.ExpenseViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ExpenseViewModel by viewModels()
@@ -469,9 +471,11 @@ fun ExpenseTrackerApp(
 
         // Backup & Restore Dialog
         if (uiState.showBackupRestoreDialog) {
+            val formattedDate = LocalDate.now()
+                .format(DateTimeFormatter.ofPattern("dd_MMM"))
             BackupRestoreDialog(
                 uiState = uiState,
-                onExportBackup = { exportLauncher.launch("expense_tracker_backup.json") },
+                onExportBackup = { exportLauncher.launch("expense_backup_${formattedDate}.json") },
                 onImportBackup = { importLauncher.launch("*/*") },
                 onDismiss = onCloseBackupRestore
             )

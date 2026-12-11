@@ -3,6 +3,7 @@ package nith.daily.myexpensetracker.ui.components
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,10 +31,13 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +48,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import nith.daily.myexpensetracker.data.model.Expense
 import nith.daily.myexpensetracker.data.model.ExpenseCategory
 import nith.daily.myexpensetracker.data.model.GroceryItem
+import nith.daily.myexpensetracker.data.model.TransactionType
 import nith.daily.myexpensetracker.data.model.UserCard
 import nith.daily.myexpensetracker.ui.Utils.currencyCodeRegion
 import nith.daily.myexpensetracker.ui.Utils.rupeeSymbol
@@ -91,7 +99,7 @@ fun AddEditExpenseBottomSheet(
     var selectedDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var note by remember { mutableStateOf("") }
     var isGrocery by remember { mutableStateOf(false) }
-    var isRefund by remember { mutableStateOf(false) }
+    var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var groceryItems by remember { mutableStateOf<List<GroceryItem>>(emptyList()) }
     var showGroceryBuilder by remember { mutableStateOf(false) }
     var isError by remember { mutableStateOf(false) }
@@ -106,7 +114,11 @@ fun AddEditExpenseBottomSheet(
             selectedDate = expenseToEdit.date
             note = expenseToEdit.note
             isGrocery = expenseToEdit.isGrocery
-            isRefund = expenseToEdit.isRefund
+            selectedType = when {
+                expenseToEdit.isIncome -> TransactionType.INCOME
+                expenseToEdit.isRefund -> TransactionType.REFUND
+                else -> TransactionType.EXPENSE
+            }
             groceryItems = expenseToEdit.groceryItems
         } else {
             title = ""
@@ -116,7 +128,7 @@ fun AddEditExpenseBottomSheet(
             selectedDate = System.currentTimeMillis()
             note = ""
             isGrocery = false
-            isRefund = false
+            selectedType = TransactionType.EXPENSE
             groceryItems = emptyList()
         }
         isError = false
@@ -148,9 +160,11 @@ fun AddEditExpenseBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
-                .verticalScroll(rememberScrollState()),
+                .padding(top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header Row
@@ -160,7 +174,7 @@ fun AddEditExpenseBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (expenseToEdit != null) "Edit Expense" else "Add New Expense",
+                    text = if (expenseToEdit != null) "Edit Transaction" else "Add New Transaction",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -171,10 +185,134 @@ fun AddEditExpenseBottomSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete Expense",
+                            contentDescription = "Delete Transaction",
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
+                }
+            }
+
+            // Bank SMS Auto-Fill Card
+            var smsInputText by remember { mutableStateOf("") }
+            var showSmsParser by remember { mutableStateOf(false) }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Message,
+                                contentDescription = "SMS Auto-Fill",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Auto-Fill from Bank SMS",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        TextButton(onClick = { showSmsParser = !showSmsParser }) {
+                            Text(if (showSmsParser) "Hide" else "Paste SMS")
+                        }
+                    }
+
+                    if (showSmsParser) {
+                        OutlinedTextField(
+                            value = smsInputText,
+                            onValueChange = { smsInputText = it },
+                            placeholder = { Text("Paste bank debit SMS here...") },
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 3,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        Button(
+                            onClick = {
+                                if (smsInputText.isNotBlank()) {
+                                    val parsed = nith.daily.myexpensetracker.ui.Utils.parseBankSms(smsInputText, userCards)
+                                    parsed.amount?.let { amt ->
+                                        amountText = String.format(currencyCodeRegion, "%.2f", amt)
+                                    }
+                                    parsed.merchant?.let { merch ->
+                                        if (merch.isNotBlank()) title = merch
+                                    }
+                                    parsed.cardLast4?.let { last4 ->
+                                        val matchedCard = userCards.find { it.cardNumberLast4 == last4 }
+                                        if (matchedCard != null) {
+                                            selectedCardId = matchedCard.id
+                                        }
+                                    }
+                                    parsed.timestamp?.let { ts ->
+                                        selectedDate = ts
+                                    }
+                                    smsInputText = ""
+                                    showSmsParser = false
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.End),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Extract & Fill", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Transaction Type Selector (Expense, Refund, Income)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TransactionType.entries.forEach { type ->
+                    val isSelected = selectedType == type
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            selectedType = type
+                            if (type == TransactionType.INCOME && !selectedCategory.isIncomeCategory) {
+                                selectedCategory = ExpenseCategory.SALARY
+                            } else if (type != TransactionType.INCOME && selectedCategory.isIncomeCategory) {
+                                selectedCategory = ExpenseCategory.FOOD
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = type.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = when (type) {
+                                TransactionType.INCOME -> Color(0xFF2E7D32).copy(alpha = 0.25f)
+                                TransactionType.REFUND -> MaterialTheme.colorScheme.tertiaryContainer
+                                TransactionType.EXPENSE -> MaterialTheme.colorScheme.primaryContainer
+                            },
+                            selectedLabelColor = when (type) {
+                                TransactionType.INCOME -> Color(0xFF2E7D32)
+                                TransactionType.REFUND -> MaterialTheme.colorScheme.onTertiaryContainer
+                                TransactionType.EXPENSE -> MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                    )
                 }
             }
 
@@ -269,11 +407,14 @@ fun AddEditExpenseBottomSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
+                val displayCategories = ExpenseCategory.entries.filter { if (selectedType == TransactionType.INCOME) it.isIncomeCategory else !it.isIncomeCategory }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(ExpenseCategory.entries, key = { it.name }) { category ->
+                    displayCategories.forEach { category ->
                         val isSelected = selectedCategory == category
                         Surface(
                             onClick = {
@@ -481,39 +622,6 @@ fun AddEditExpenseBottomSheet(
                 }
             }
 
-            // Refund / Cashback Switch
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Is Refund / Cashback?",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Refunds add money back to account balance instead of deducting",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Switch(
-                        checked = isRefund,
-                        onCheckedChange = { isRefund = it }
-                    )
-                }
-            }
-
             if (isError) {
                 Text(
                     text = "Please enter a valid title and positive amount",
@@ -554,7 +662,8 @@ fun AddEditExpenseBottomSheet(
                                 isGrocery = isGrocery || selectedCategory == ExpenseCategory.GROCERIES || groceryItems.isNotEmpty(),
                                 groceryItems = groceryItems,
                                 cardId = selectedCardId,
-                                isRefund = isRefund
+                                isRefund = selectedType == TransactionType.REFUND,
+                                isIncome = selectedType == TransactionType.INCOME
                             )
                             onSaveExpense(savedExpense)
                             onDismiss()

@@ -56,6 +56,7 @@ object BackupManager {
                 put("note", exp.note)
                 put("isGrocery", exp.isGrocery)
                 put("isRefund", exp.isRefund)
+                put("isIncome", exp.isIncome)
                 put("cardId", exp.cardId ?: "")
 
                 val groceryArray = JSONArray()
@@ -168,6 +169,7 @@ object BackupManager {
                         note = obj.optString("note", ""),
                         isGrocery = obj.optBoolean("isGrocery", false),
                         isRefund = obj.optBoolean("isRefund", false),
+                        isIncome = obj.optBoolean("isIncome", false),
                         groceryItems = groceryList,
                         cardId = cardIdVal
                     )

@@ -35,5 +35,14 @@ enum class ExpenseCategory(
     HEALTH("Health", Icons.Default.LocalHospital, CategoryHealthColor),
     ENTERTAINMENT("Entertainment", Icons.Default.Movie, CategoryEntertainmentColor),
     RENT("Rent", Icons.Default.Home, CategoryRentColor),
-    OTHERS("Others", Icons.Default.MoreHoriz, CategoryOthersColor)
+    OTHERS("Others", Icons.Default.MoreHoriz, CategoryOthersColor),
+    SALARY("Salary", Icons.Default.MoreHoriz, Color(0xFF2E7D32)),
+    FREELANCE("Freelance", Icons.Default.MoreHoriz, Color(0xFF00838F)),
+    INVESTMENT("Investment", Icons.Default.MoreHoriz, Color(0xFF1565C0)),
+    GIFT("Gift", Icons.Default.MoreHoriz, Color(0xFF6A1B9A)),
+    REPAYMENT("Repayment", Icons.Default.MoreHoriz, Color(0xFFAD1457)),
+    OTHER_INCOME("Other Income", Icons.Default.MoreHoriz, Color(0xFF37474F));
+
+    val isIncomeCategory: Boolean
+        get() = this in listOf(SALARY, FREELANCE, INVESTMENT, GIFT, REPAYMENT, OTHER_INCOME)
 }

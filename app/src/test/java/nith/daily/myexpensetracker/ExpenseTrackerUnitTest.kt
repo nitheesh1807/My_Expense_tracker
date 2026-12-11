@@ -173,6 +173,25 @@ class ExpenseTrackerUnitTest {
     }
 
     @Test
+    fun income_and_netSavings_calculationsAreAccurate() {
+        val now = System.currentTimeMillis()
+        val expenses = listOf(
+            Expense(title = "Salary", amount = 3000.0, category = ExpenseCategory.SALARY, date = now, isIncome = true),
+            Expense(title = "Rent", amount = 1000.0, category = ExpenseCategory.RENT, date = now),
+            Expense(title = "Food", amount = 200.0, category = ExpenseCategory.FOOD, date = now)
+        )
+
+        val state = ExpenseUiState(
+            expenses = expenses,
+            selectedPeriod = FilterPeriod.ALL
+        )
+
+        assertEquals(3000.0, state.totalIncomeAmount, 0.001)
+        assertEquals(1200.0, state.totalExpenseAmount, 0.001)
+        assertEquals(1800.0, state.netSavings, 0.001)
+    }
+
+    @Test
     fun expenseViewModel_operations_workCorrectly() {
         val viewModel = ExpenseViewModel()
         val initialCount = viewModel.uiState.value.expenses.size

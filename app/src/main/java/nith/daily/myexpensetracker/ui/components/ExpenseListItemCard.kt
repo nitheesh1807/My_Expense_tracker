@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -146,6 +147,21 @@ fun ExpenseListItemCard(
                                 )
                             }
                         }
+
+                        if (expense.isIncome) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFF2E7D32).copy(alpha = 0.2f),
+                                contentColor = Color(0xFF2E7D32)
+                            ) {
+                                Text(
+                                    text = "Income",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
@@ -174,10 +190,10 @@ fun ExpenseListItemCard(
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = currencyFormat.format(expense.amount),
+                        text = "${if (expense.isIncome || expense.isRefund) "+" else ""}${currencyFormat.format(expense.amount)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (expense.isIncome || expense.isRefund) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary
                     )
 
                     Row {
